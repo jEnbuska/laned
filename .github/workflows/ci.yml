@@ -1,0 +1,216 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to the same branch or PR cancels the run it makes outdated.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Every job runs on every PR: the whole run takes a few minutes, and a job
+# that always runs can't leave a required check waiting.
+jobs:
+  checks:
+    name: Lint, format, typecheck & build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The changelog check reads issues
+    permissions:
+      contents: read
+      issues: read
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Reads the pnpm version from `packageManager` in package.json. It has
+      # to run before setup-node, whose pnpm cache needs pnpm on the PATH.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Find dead code
+        run: pnpm knip
+
+      - name: Format check
+        run: pnpm format:check
+
+      - name: Type check
+        run: pnpm typecheck
+
+      # Each file in changes/ is named after an existing issue, not a PR, and
+      # has only valid sections, so a typo fails here and not at the release.
+      # The token only reads issues.
+      - name: Check the changelog's ticket files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: pnpm changelog check
+
+      # tsdown also runs publint and Are The Types Wrong on the built package
+      - name: Build
+        run: pnpm build
+
+      # Checks the dependencies for known vulnerabilities of high severity or
+      # worse before a release. The package has no runtime dependencies, so
+      # nothing here reaches its users: PRs into dev skip it, and Dependabot
+      # alerts flag new advisories in pnpm-lock.yaml between releases. It runs
+      # even after an earlier step fails, so neither hides the other's result.
+      - name: Check the dependencies for known vulnerabilities
+        if: ${{ !cancelled() && github.base_ref == 'main' }}
+        run: pnpm audit --audit-level=high
+
+  # Every test, the scripts' and stress tests included, on every major Node.js
+  # version the library supports: `engines` in package.json says >=22.
+  test:
+    name: Test (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22", "24", "26"]
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js ${{ matrix.node }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Test
+        run: |
+          node --version
+          pnpm test:all
+
+  # The built package, run by examples/node-ts's smoke test on every major
+  # Node.js version the library supports: `engines` in package.json says
+  # >=22. The library is built with the Node.js in .nvmrc, like the rest of
+  # the tooling, and the example is compiled and run with the matrix version.
+  node-example:
+    name: Node example (${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22", "24", "26"]
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js for the tooling
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the library
+        run: pnpm build
+
+      - name: Set up Node.js ${{ matrix.node }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+
+      # Prints the Node.js the script runs on, which must be the matrix one
+      - name: Smoke test the example
+        run: |
+          pnpm --filter node-ts-example exec node --version
+          pnpm --filter node-ts-example smoke-test
+
+  # The built package in a browser app (examples/react-vite), one job per
+  # browser engine, WebKit standing in for Safari.
+  browser-example:
+    name: Browser example (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    # Playwright's image already has every browser and the system packages
+    # they need, so nothing runs apt, which hangs when Ubuntu's mirror is
+    # unreachable. Its version must match `@playwright/test` in
+    # pnpm-lock.yaml, or Playwright fails with "Executable doesn't exist".
+    # It runs as root, which Playwright's own CI setup does too.
+    # `--ipc=host` keeps Chromium from running out of shared memory.
+    container:
+      image: mcr.microsoft.com/playwright@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579 # v1.65.1-noble
+      options: --ipc=host
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        timeout-minutes: 3
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      # The image comes with its own Node.js, which isn't the one in .nvmrc
+      - name: Set up Node.js
+        timeout-minutes: 3
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        timeout-minutes: 5
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the library
+        run: pnpm build
+
+      # Firefox refuses to run as root when HOME belongs to another user, and
+      # GitHub sets HOME to /github/home, which the runner's user owns.
+      - name: Run the browser tests
+        env:
+          HOME: /root
+          BROWSER: ${{ matrix.browser }}
+        run: pnpm --filter react-vite-example test --project="$BROWSER"
+
+      - name: Upload the report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-${{ matrix.browser }}
+          path: examples/react-vite/playwright-report
+          retention-days: 7

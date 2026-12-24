@@ -1,0 +1,530 @@
+import { describe, expect, expectTypeOf, test } from "vitest";
+import {
+  Laned,
+  type ICreateOperator,
+  type ILaned,
+  type ILanedPipeline,
+  type ILanedOperator,
+} from "../src/index.ts";
+
+// The types of Laned(source, …operators, options?): what each operator's
+// callback gets with no annotation, and what the pipeline and its resolvers
+// give. The pipelines do run, but the assertions are on their types.
+
+const { signal } = new AbortController();
+const promisedWords = Promise.resolve(["a"]);
+const load = async (url: string) => ({ ok: true, size: url.length });
+async function* asyncNumbers() {
+  yield 1;
+}
+
+describe("the source", () => {
+  test("an iterable gives a pipeline of its items", () => {
+    expectTypeOf(Laned([1, 2])).toEqualTypeOf<ILanedPipeline<number>>();
+    expectTypeOf(Laned(new Set(["a"]))).toEqualTypeOf<ILanedPipeline<string>>();
+    expectTypeOf(Laned([1, 2]).toArray()).toEqualTypeOf<Promise<number[]>>();
+  });
+
+  test("an iterator gives one too", () => {
+    const generator = (function* () {
+      yield 1;
+    })();
+    expectTypeOf(Laned(generator)).toEqualTypeOf<ILanedPipeline<number>>();
+  });
+
+  test("an async iterable too, but not a Promise of a source", () => {
+    expectTypeOf(Laned(asyncNumbers())).toEqualTypeOf<ILanedPipeline<number>>();
+    // @ts-expect-error A Promise is not a source: the caller awaits it.
+    expect(() => Laned(promisedWords)).toThrow(TypeError);
+    expectTypeOf(
+      Laned(
+        asyncNumbers(),
+        Laned.map((n) => n.toFixed()),
+      ).toArray(),
+    ).toEqualTypeOf<Promise<string[]>>();
+  });
+});
+
+describe("operators", () => {
+  test("each callback gets what the operator before it gives", () => {
+    const result = Laned(
+      [1, 2, 3],
+      Laned.map((n) => n * 2),
+      Laned.filter((n) => n > 2),
+      Laned.take(2),
+      Laned.map((n, index) => `${index}:${n.toFixed(1)}`),
+    );
+    expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+  });
+
+  test("a mapper's Promise<T> gives T", () => {
+    const result = Laned(
+      [1, 2],
+      Laned.map((n) => Promise.resolve(n)),
+    );
+    expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
+    const either = Laned(
+      [1, 2],
+      Laned.map((n) => (n > 1 ? n : Promise.resolve(String(n)))),
+    );
+    expectTypeOf(either).toEqualTypeOf<ILanedPipeline<number | string>>();
+    const pairs = Laned(
+      [1, 2],
+      Laned.mapPairwise(async (a, b) => a < b),
+    );
+    expectTypeOf(pairs).toEqualTypeOf<ILanedPipeline<boolean>>();
+  });
+
+  test("flatMap gives T for a Promise of its items, and for items that are one", () => {
+    const promised = Laned(
+      [1, 2],
+      Laned.flatMap(async (n) => [String(n)]),
+    );
+    expectTypeOf(promised).toEqualTypeOf<ILanedPipeline<string>>();
+    const items = Laned(
+      [1, 2],
+      Laned.flatMap((n) => [Promise.resolve(n)]),
+    );
+    expectTypeOf(items).toEqualTypeOf<ILanedPipeline<number>>();
+    const flat = Laned([[Promise.resolve(1)]], Laned.flat());
+    expectTypeOf(flat).toEqualTypeOf<ILanedPipeline<number>>();
+  });
+
+  test("flatMap gives T for async iterables and iterators, with every Promise awaited", () => {
+    const generated = Laned(
+      [1, 2],
+      Laned.flatMap(async function* (n) {
+        yield String(n);
+      }),
+    );
+    expectTypeOf(generated).toEqualTypeOf<ILanedPipeline<string>>();
+    const promised = Laned(
+      [1, 2],
+      Laned.flatMap(async (n) =>
+        (async function* () {
+          yield n;
+        })(),
+      ),
+    );
+    expectTypeOf(promised).toEqualTypeOf<ILanedPipeline<number>>();
+    const iterable = {} as AsyncIterable<Promise<Promise<string>>>;
+    expectTypeOf(Laned.flatMap((_n: number) => iterable)).toEqualTypeOf<
+      ICreateOperator<number, string>
+    >();
+    const iterator = {} as AsyncIterator<Promise<boolean>>;
+    expectTypeOf(Laned.flatMap(async (_n: number) => iterator)).toEqualTypeOf<
+      ICreateOperator<number, boolean>
+    >();
+  });
+
+  test("the operator after a Promise<T> gets T, and its callback needs no annotation", () => {
+    const result = Laned(
+      [1, 2],
+      Laned.map((n) => Promise.resolve(String(n))),
+      Laned.map((text) => text.length),
+    );
+    expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
+  });
+
+  test("a source's Promise<T> gives T", () => {
+    const result = Laned([Promise.resolve(1), 2]);
+    expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
+    const taken = Laned([Promise.resolve("a")], Laned.take(1));
+    expectTypeOf(taken).toEqualTypeOf<ILanedPipeline<string>>();
+  });
+
+  test("filter and tap take an async callback, and give the item's type", () => {
+    const result = Laned(
+      ["a"],
+      Laned.filter(async (text) => text.length > 0),
+      Laned.tap(async (text) => text.trim()),
+      Laned.take(1),
+      Laned.map((text) => text.length),
+    );
+    expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
+  });
+
+  test("a type guard narrows the items", () => {
+    const result = Laned(
+      [1, "a", null],
+      Laned.filter((item): item is string => typeof item === "string"),
+    );
+    expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+  });
+
+  test("the operators that change the items' type", () => {
+    expectTypeOf(Laned([[1, 2], [3]], Laned.flat())).toEqualTypeOf<
+      ILanedPipeline<number>
+    >();
+    expectTypeOf(
+      Laned(
+        [1, 2],
+        Laned.flatMap((n) => [String(n)]),
+      ),
+    ).toEqualTypeOf<ILanedPipeline<string>>();
+    expectTypeOf(
+      Laned(
+        [1, 2],
+        Laned.mapPairwise((previous, next) => previous + next > 2),
+      ),
+    ).toEqualTypeOf<ILanedPipeline<boolean>>();
+    expectTypeOf(
+      Laned(
+        [1, 2],
+        Laned.batch((acc) => acc.length < 2),
+      ),
+    ).toEqualTypeOf<ILanedPipeline<[number, ...number[]]>>();
+  });
+
+  test("the operators that keep the items' type", () => {
+    const result = Laned(
+      ["a", "b"],
+      Laned.drop(1),
+      Laned.dropLast(1),
+      Laned.takeWhile((text) => text.length > 0),
+      Laned.tap((text) => text.toUpperCase()),
+    );
+    expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+  });
+
+  test("an operator kept in a variable takes its type from its callback", () => {
+    const toText = Laned.map((n: number) => String(n));
+    expectTypeOf(toText).toEqualTypeOf<ICreateOperator<number, string>>();
+    expectTypeOf(Laned([1], toText)).toEqualTypeOf<ILanedPipeline<string>>();
+  });
+
+  test("map's type has what its mapper resolves to, which the next one reads", () => {
+    const load = Laned.map(async (n: number) => String(n));
+    expectTypeOf(load).toEqualTypeOf<ICreateOperator<number, string>>();
+    const result = Laned(
+      [1],
+      load,
+      Laned.tap((text) => expectTypeOf(text).toEqualTypeOf<string>()),
+    );
+    expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    // The last one's too, for the pipeline's items and for a composed one.
+    expectTypeOf(Laned([1], load)).toEqualTypeOf<ILanedPipeline<string>>();
+    const block = Laned.compose(load);
+    expectTypeOf(block).toEqualTypeOf<ICreateOperator<number, string>>();
+    expectTypeOf(Laned([1], block, { concurrent: 2 })).toEqualTypeOf<
+      ILanedPipeline<string>
+    >();
+  });
+
+  test("thirty operators, with the options after them", () => {
+    const increment = () => Laned.map((n: number) => n + 1);
+    const result = Laned(
+      [1],
+      ...([
+        increment(),
+        increment(),
+        increment(),
+        increment(),
+        increment(),
+        increment(),
+        increment(),
+        increment(),
+        increment(),
+        increment(),
+      ] as const),
+      ...([
+        increment(),
+        increment(),
+        increment(),
+        increment(),
+        increment(),
+        increment(),
+        increment(),
+        increment(),
+        increment(),
+        increment(),
+      ] as const),
+      Laned.map((n) => n + 1),
+      Laned.map((n) => n + 1),
+      Laned.map((n) => n + 1),
+      Laned.map((n) => n + 1),
+      Laned.map((n) => n + 1),
+      Laned.map((n) => n + 1),
+      Laned.map((n) => n + 1),
+      Laned.map((n) => n + 1),
+      Laned.map((n) => n + 1),
+      Laned.map((n) => String(n)),
+      { signal },
+    );
+    expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+  });
+});
+
+describe("the exported types", () => {
+  test("ILaned is the function, and ILanedPipeline what it returns", () => {
+    expectTypeOf(Laned).toEqualTypeOf<ILaned>();
+    const pipe: ILaned = Laned;
+    const pipeline: ILanedPipeline<number> = pipe([1]);
+    expectTypeOf(pipeline.toArray()).toEqualTypeOf<Promise<number[]>>();
+    expectTypeOf(pipe.take).toEqualTypeOf(Laned.take);
+  });
+});
+
+describe("compose", () => {
+  test("its operators get their types from the pipeline around it", () => {
+    const result = Laned(
+      ["a", "b"],
+      Laned.map((url) => url.trim()),
+      Laned.compose(
+        Laned.map((url) => load(url)),
+        Laned.filter((response) => response.ok),
+        Laned.map((response) => response.size),
+      ),
+      Laned.map((size) => size / 1024),
+      { concurrent: 2 },
+    );
+    expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
+  });
+
+  test("a block of operators that give no Promise keeps its types", () => {
+    const result = Laned([1], Laned.compose(Laned.map((n) => String(n))), {
+      concurrent: 2,
+    });
+    expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+  });
+
+  test("needs an operator", async () => {
+    // @ts-expect-error nothing to compose
+    const empty: ICreateOperator<number> = Laned.compose();
+    // @ts-expect-error nothing to compose
+    const idle: ICreateOperator<number> = Laned.compose();
+    // They still give the items on, as a pipeline with no operators does.
+    expect(
+      await Laned([1, 2], empty, idle, { concurrent: 2 }).toArray(),
+    ).toEqual([1, 2]);
+  });
+
+  test("takes what its first operator takes and gives what its last one gives", () => {
+    const block = Laned.compose(
+      Laned.map(load),
+      Laned.map((response) => response.size),
+    );
+    expectTypeOf(block).toEqualTypeOf<ICreateOperator<string, number>>();
+    expectTypeOf(Laned(["a"], block, { concurrent: 2 })).toEqualTypeOf<
+      ILanedPipeline<number>
+    >();
+    // @ts-expect-error the block takes strings
+    Laned([1], block, { concurrent: 2 });
+  });
+
+  test("takes no options: they are the pipeline's", () => {
+    const block = Laned.compose(
+      Laned.map((n: number) => String(n)),
+      Laned.map((text) => text.length > 1),
+    );
+    expectTypeOf(block).toEqualTypeOf<ICreateOperator<number, boolean>>();
+    const toText = Laned.map((n: number) => String(n));
+    expect(() =>
+      // @ts-expect-error `concurrent` is the pipeline's
+      Laned.compose(toText, { concurrent: 2 }),
+    ).toThrow("it takes only operators");
+    Laned([1], Laned.compose(toText), {
+      concurrent: [2, "unordered"],
+      signal,
+    });
+  });
+
+  test("a block in a block, and an operator after a block", () => {
+    const nested = Laned(
+      ["a"],
+      Laned.compose(
+        Laned.compose(Laned.map((url) => load(url))),
+        Laned.map((response) => response.size),
+      ),
+      { concurrent: 3 },
+    );
+    expectTypeOf(nested).toEqualTypeOf<ILanedPipeline<number>>();
+    const resolved = Laned(
+      ["a"],
+      Laned.compose(Laned.map((url) => load(url))),
+      Laned.map((response) => response.size),
+      { concurrent: 2 },
+    );
+    expectTypeOf(resolved).toEqualTypeOf<ILanedPipeline<number>>();
+  });
+
+  test("a type guard and an async predicate in a block", () => {
+    const isText = (item: unknown): item is string => typeof item === "string";
+    const result = Laned(
+      ["a", 1],
+      Laned.compose(
+        Laned.filter(isText),
+        Laned.filter(async (text) => text.length > 0),
+      ),
+      { concurrent: 3 },
+    );
+    expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+  });
+
+  test("operators that don't fit each other are rejected", () => {
+    const toText = Laned.map((n: number) => String(n));
+    // @ts-expect-error the operator before gives strings
+    Laned.compose(toText, toText);
+  });
+});
+
+describe("options", () => {
+  test("come last, after any number of operators", () => {
+    expectTypeOf(Laned([1], { signal })).toEqualTypeOf<
+      ILanedPipeline<number>
+    >();
+    expectTypeOf(
+      Laned(
+        [1],
+        Laned.map((n) => String(n)),
+        {},
+      ),
+    ).toEqualTypeOf<ILanedPipeline<string>>();
+  });
+
+  test("are rejected anywhere else, and so is an unknown option", () => {
+    const double = Laned.map((n: number) => n * 2);
+    // @ts-expect-error options before an operator
+    expect(() => Laned([1], { signal }, double)).toThrow(TypeError);
+    // @ts-expect-error not an option
+    Laned([1], Laned.take(1), { sginal: signal });
+  });
+});
+
+describe("resolvers", () => {
+  const numbers = () => Laned([1, 2]);
+  const asyncWords = () => Laned(asyncNumbers(), Laned.map(String));
+
+  test("each gives a Promise", () => {
+    expectTypeOf(numbers().toSet()).toEqualTypeOf<Promise<Set<number>>>();
+    expectTypeOf(asyncWords().toSet()).toEqualTypeOf<Promise<Set<string>>>();
+    expectTypeOf(numbers().count()).toEqualTypeOf<Promise<number>>();
+    expectTypeOf(asyncWords().count()).toEqualTypeOf<Promise<number>>();
+    expectTypeOf(numbers().consume()).toEqualTypeOf<Promise<void>>();
+    expectTypeOf(asyncWords().consume()).toEqualTypeOf<Promise<void>>();
+  });
+
+  test("first, last, find, minBy and maxBy say when they can give nothing", () => {
+    expectTypeOf(numbers().first()).toEqualTypeOf<
+      Promise<number | undefined>
+    >();
+    expectTypeOf(numbers().first("none")).toEqualTypeOf<
+      Promise<number | string>
+    >();
+    expectTypeOf(numbers().last()).toEqualTypeOf<Promise<number | undefined>>();
+    expectTypeOf(numbers().find((n) => n > 1)).toEqualTypeOf<
+      Promise<number | undefined>
+    >();
+    expectTypeOf(numbers().minBy((n) => n)).toEqualTypeOf<Promise<number>>();
+    expectTypeOf(numbers().maxBy((n) => n, null)).toEqualTypeOf<
+      Promise<number | null>
+    >();
+  });
+
+  test("reduce takes its result's type from the initial value", () => {
+    expectTypeOf(numbers().reduce((acc, n) => acc + n)).toEqualTypeOf<
+      Promise<number>
+    >();
+    expectTypeOf(numbers().reduce((acc, n) => acc + n, "")).toEqualTypeOf<
+      Promise<string>
+    >();
+    expectTypeOf(
+      asyncWords().reduce((acc, text) => acc + text.length, 0),
+    ).toEqualTypeOf<Promise<number>>();
+  });
+
+  test("a resolver's callback can't return a Promise", async () => {
+    // What a sync callback returns is taken as it is.
+    await numbers().find((n) => n > 1);
+    await numbers().some((n) => n);
+    await numbers().every((n) => n > 0 || undefined);
+    await numbers().forEach((n) => void n);
+    await numbers().forEach((n) => n);
+    // @ts-expect-error an async predicate
+    await numbers().find(async (n) => n > 1);
+    // @ts-expect-error an async predicate
+    await numbers().some(async (n) => n > 1);
+    // @ts-expect-error a predicate that returns a Promise
+    await numbers().every((n) => Promise.resolve(n > 1));
+    // @ts-expect-error an async callback
+    await numbers().forEach(async (n) => void n);
+    // @ts-expect-error an async reducer
+    await numbers().reduce(async (acc, n) => (await acc) + n, 0);
+    const zero = Promise.resolve(0);
+    // @ts-expect-error an async reducer, with a Promise to start from
+    await numbers().reduce(async (acc, n) => (await acc) + n, zero);
+    // @ts-expect-error an async selector
+    await numbers().sumBy(async (n) => n);
+    // @ts-expect-error an async selector
+    await numbers().minBy(async (n) => n);
+    // @ts-expect-error an async key selector
+    await numbers().groupBy(async (n) => n);
+  });
+
+  test("takeWhile and batch take a predicate that returns a boolean", () => {
+    Laned(
+      [1, 2],
+      Laned.takeWhile((n) => n < 2),
+    );
+    Laned(
+      [1, 2],
+      Laned.batch((group, next) => group.length < 2 && next > 0),
+    );
+    // An async predicate is awaited.
+    Laned.takeWhile(async (n: number) => n < 2);
+    // @ts-expect-error a predicate that doesn't return a boolean
+    Laned.takeWhile((n: number) => n);
+    Laned.batch(async (group: number[]) => group.length < 2);
+    // @ts-expect-error a predicate that doesn't return a boolean
+    Laned.batch((group: number[]) => group.length);
+  });
+
+  test("a group of batch is never empty", () => {
+    const groups = Laned(
+      [1, 2, 3],
+      // Its first item is a number, not `number | undefined`.
+      Laned.batch((group, next) => group[0] + 1 === next),
+    );
+    expectTypeOf(groups).toEqualTypeOf<ILanedPipeline<[number, ...number[]]>>();
+  });
+
+  test("groupBy names the groups it was given", async () => {
+    const parity = (n: number) => (n % 2 === 0 ? "even" : "odd");
+    expectTypeOf(numbers().groupBy(parity)).toEqualTypeOf<
+      Promise<Partial<Record<"even" | "odd", number[]>>>
+    >();
+    expectTypeOf(
+      (await numbers().groupBy(parity, ["even"])).even,
+    ).toEqualTypeOf<number[]>();
+  });
+});
+
+describe("what doesn't type-check", () => {
+  test("an operator that doesn't take what the one before it gives", () => {
+    Laned(
+      [1],
+      Laned.map((n) => String(n)),
+      // @ts-expect-error the step before gives strings
+      Laned.map((n: number) => n + 1),
+    );
+  });
+
+  test("an operator that returns an item instead of yielding it", () => {
+    async function* returning(): ILanedOperator<number> {
+      const data = yield { type: "READ" };
+      // @ts-expect-error returning only finishes it
+      return { type: "WRITE", data };
+    }
+    void returning;
+  });
+
+  test("a resolver's result used without awaiting it", () => {
+    // @ts-expect-error toArray gives a Promise, even over a sync source
+    void Laned([1]).toArray().length;
+  });
+
+  test("a pipeline read with for…of", () => {
+    // @ts-expect-error a pipeline is an async iterator only
+    expect(() => [...Laned([1])]).toThrow(TypeError);
+  });
+});

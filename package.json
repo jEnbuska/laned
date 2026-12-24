@@ -1,0 +1,75 @@
+{
+  "name": "laned",
+  "version": "0.1.0",
+  "description": "A TypeScript library for lazy async pipelines over synchronous iterables and asynchronous generators",
+  "keywords": [
+    "iterator",
+    "iterable",
+    "generator",
+    "async",
+    "lazy",
+    "pipeline",
+    "stream",
+    "functional",
+    "typescript",
+    "concurrency",
+    "parallel"
+  ],
+  "author": "jEnbuska",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jEnbuska/laned.git"
+  },
+  "bugs": {
+    "url": "https://github.com/jEnbuska/laned/issues"
+  },
+  "homepage": "https://github.com/jEnbuska/laned#readme",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint",
+    "knip": "knip --reporter symbols --reporter ./scripts/knip-explain.mts",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "test": "vitest run --project lib",
+    "test:scripts": "vitest run --project scripts",
+    "test:perf": "vitest run --project perf",
+    "test:all": "vitest run",
+    "test:coverage": "vitest run --project lib --coverage",
+    "test:watch": "vitest --project lib",
+    "build": "tsdown",
+    "test:examples": "pnpm build && pnpm --filter \"./examples/*\" test",
+    "publish:beta": "pnpm publish --tag beta --access public",
+    "prepublishOnly": "pnpm build",
+    "changelog": "node scripts/changelog.mts"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/core": "^0.18.5",
+    "@types/node": "^22.20.7",
+    "@vitest/coverage-v8": "^5.1.1",
+    "@vitest/ui": "^5.1.1",
+    "knip": "^6.48.0",
+    "oxfmt": "^0.80.0",
+    "oxlint": "^1.95.0",
+    "publint": "^0.3.25",
+    "tsdown": "^0.23.7",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.1"
+  },
+  "packageManager": "pnpm@12.16.1"
+}

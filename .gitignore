@@ -1,0 +1,12 @@
+node_modules
+dist
+coverage
+.idea
+.vscode/*
+.DS_Store
+*.log
+*.tgz
+.claude/*
+# Project skills and settings are shared; worktrees and local settings aren't
+!.claude/skills/
+!.claude/settings.json
