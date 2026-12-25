@@ -22,7 +22,7 @@ Before writing, splitting or handing out a ticket, or starting a session for one
 
 The maintainer wants pushback, not agreement, before a big change: in `@jenbuska/yielded`, the library laned was started from, the signal API was redesigned three times in one day (jEnbuska/yielded#239, jEnbuska/yielded#258, jEnbuska/yielded#262), each started without weighing what it disturbed. This applies to every session, Planning and ticket sessions alike.
 
-- Before agreeing to, ticketing or starting a big change, weigh it and say what it costs. A change is big when it touches many files or flows, is breaking, reopens or undoes recently merged work, conflicts with open PRs or tickets, or is likely to open new issues.
+- Before agreeing to, ticketing or starting a big change, weigh it and say what it costs. A change is big when it touches many files or parts of the library, is breaking, reopens or undoes recently merged work, conflicts with open PRs or tickets, or is likely to open new issues.
 - Say what it conflicts with and the churn it brings, a smaller alternative if there is one, and a recommendation for or against. Then do what the maintainer decides.
 - Small, contained changes don't need this.
 - In a ticket session, a change asked for mid-PR that grows the PR well beyond its ticket gets the same pushback, and usually becomes its own ticket, like other work found along the way ("Tickets and sessions").
