@@ -1,5 +1,6 @@
 /**
- * The changelog's ticket files (jEnbuska/yielded#217). A ticket whose change users can notice
+ * The changelog's ticket files, which laned got from yielded
+ * (jEnbuska/yielded#217). A ticket whose change users can notice
  * writes its entries to `changes/<ticket>.md` instead of `CHANGELOG.md`, so
  * PRs never conflict on the changelog. `changes/README.md` describes the
  * format. Run with `pnpm changelog <command>`:

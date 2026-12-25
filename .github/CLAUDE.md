@@ -2,6 +2,8 @@
 
 Rules for `.github/`, on top of the root [CLAUDE.md](../CLAUDE.md), which has what a session does about a CI failure, an audit finding or a CodeQL alert on its PR.
 
+`main` doesn't exist yet: the maintainer creates it ([#2](https://github.com/jEnbuska/laned/issues/2)). Its ruleset is in place and waits for the branch, and what this file says runs on PRs into `main` or on pushes to it hasn't run yet.
+
 ## CI
 
 CI (`.github/workflows/ci.yml`) has four jobs:
@@ -20,7 +22,7 @@ What runs when:
 - The dependency check is one `pnpm audit --audit-level=high` step, run only on PRs into `main`, so a finding of high severity or worse blocks the release. It runs even after an earlier step fails. PRs into `dev` skip it: the package has no runtime dependencies, so nothing it audits reaches users, and Dependabot alerts flag new advisories in `pnpm-lock.yaml` between releases.
 - The browser job runs in Playwright's container image (`mcr.microsoft.com/playwright`), which has the browsers and their system packages, so nothing runs `apt`. The image is pinned by digest with its tag in a comment, and must be the same version as `@playwright/test` in `pnpm-lock.yaml`, or Playwright fails with "Executable doesn't exist": updating Playwright means updating the image in the same PR.
 - Dependabot (`.github/dependabot.yml`) only keeps the actions current, in one weekly PR into `dev`, with a 7-day cooldown. Keep every action pinned to a commit SHA with its `# vX.Y.Z` comment, which is what Dependabot updates. npm dependencies are watched by Dependabot alerts and the release's `pnpm audit`, and updated by hand, in a PR that links an issue.
-- CodeQL code scanning runs as GitHub's default setup (turned on in the repository's settings, so there's no workflow file), on PRs into `dev` and `main`, pushes to them and weekly, for TypeScript/JavaScript and the workflows. On `dev`, its check runs are required checks: the `Analyze (javascript-typescript)` and `Analyze (actions)` jobs, and `CodeQL`, which fails on new alerts. `dev` doesn't use the code scanning rule, which kept auto-merge from firing (#250). `main`'s ruleset still has it, and it blocks a merge on an alert of High or above, or an error.
+- CodeQL code scanning runs as GitHub's default setup (turned on in the repository's settings, so there's no workflow file), on PRs into `dev` and `main`, pushes to them and weekly, for TypeScript/JavaScript and the workflows. On `dev`, its check runs are required checks: the `Analyze (javascript-typescript)` and `Analyze (actions)` jobs, and `CodeQL`, which fails on new alerts. `dev` doesn't use the code scanning rule, which kept auto-merge from firing in yielded, where these settings come from (jEnbuska/yielded#250). `main`'s ruleset still has it, and it blocks a merge on an alert of High or above, or an error.
 - A new CI job has to be added as a required check in the `dev` and `main` rulesets, with the user's OK.
 
 ## Workflows

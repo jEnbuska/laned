@@ -23,13 +23,13 @@
     ],
     // Unused parameters start with `_`
     "eslint/no-underscore-dangle": "off",
-    // Tests name cases after variables, such as the flow under test
+    // From yielded, whose tests named cases after variables. Laned's tests pass with it on
     "vitest/valid-title": "off"
   },
   "overrides": [
     {
-      // jEnbuska/yielded#30 (test quality) turns these back on once the tests are rewritten.
-      // Each operator's and resolver's own tests are in src/**/tests/.
+      // The tests break some of these. In yielded, jEnbuska/yielded#30 (test quality) was to turn them back on; laned has no ticket for it yet.
+      // src/**/tests/ is for tests beside an operator or a resolver: there are none yet.
       "files": ["tests/**", "src/**/tests/**"],
       "rules": {
         "vitest/expect-expect": "off",
