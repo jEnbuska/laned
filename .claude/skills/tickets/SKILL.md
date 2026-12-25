@@ -15,7 +15,7 @@ Before writing one, check it isn't there already: `gh issue list --state all --s
 
 A ticket has:
 
-- **A title** that says what changes, in a few words: `Sync reduce returns a Promise`, not `reduce bug`.
+- **A title** that says what changes, in a few words: `find leaves the source open`, not `find bug`.
 - **Why**: a short paragraph on the problem or the goal, enough for a session that knows nothing else.
 - **A bug's reproduction**: a minimal snippet, the expected result and the actual one. The snippet becomes the failing test the bug's PR pushes first, so keep it close to a test.
 - **Decided by the maintainer**, when the maintainer has settled a question: their words, quoted, with the date. A session follows these as they're written, and doesn't reopen them.
@@ -76,7 +76,7 @@ Why it's done this way:
 
 ### The title and brief
 
-Title the session `<PREFIX> #<N> <description>`, the root's pattern, with the prefix from the ticket's type label: `BUG #38 Sync reduce returns a Promise`. It keeps that title when its PR opens: the PR's number never goes in it.
+Title the session `<PREFIX> #<N> <description>`, the root's pattern, with the prefix from the ticket's type label: `BUG #38 find leaves the source open`. It keeps that title when its PR opens: the PR's number never goes in it.
 
 The brief is the only context the session has. Point to the rules rather than retyping them, and include:
 
@@ -96,7 +96,7 @@ Work ticket #38 in jEnbuska/laned (`gh issue view 38`). This session handles onl
 The maintainer decided: "<their words>".
 
 - Follow the root CLAUDE.md and src/CLAUDE.md, and the `pull-requests` skill for the PR. Users notice this change, so add `changes/38.md`.
-- You're in `.claude/worktrees/38-sync-reduce`, a worktree on branch `38-sync-reduce`, cut from `origin/dev`. Run `pnpm install --frozen-lockfile` first. Don't switch branches here.
+- You're in `.claude/worktrees/38-find-closes-source`, a worktree on branch `38-find-closes-source`, cut from `origin/dev`. Run `pnpm install --frozen-lockfile` first. Don't switch branches here.
 - It's a bug: make the failing tests the PR's first commit, push it alone and open the draft PR with `Closes #38`. Wait until that push's CI run has finished with the test jobs failed, and commit nothing to `src/` before then. Link that commit and run in the PR's "Reproduction" section, then commit and push the fix, as the `pull-requests` skill's section 9 says.
 - Done when: the ticket's "Done when" holds, the checks from CLAUDE.md's "Commands" pass, the PR is marked ready and CI is green, every review comment is answered, and after the merge #38 is closed.
 ```

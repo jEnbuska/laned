@@ -20,7 +20,7 @@ Before writing, splitting or handing out a ticket, or starting a session for one
 
 ## Pushing back on big changes
 
-The maintainer wants pushback, not agreement, before a big change: in one day (jEnbuska/yielded#239, jEnbuska/yielded#258, jEnbuska/yielded#262) the signal API was redesigned three times, each started without weighing what it disturbed. This applies to every session, Planning and ticket sessions alike.
+The maintainer wants pushback, not agreement, before a big change: in `@jenbuska/yielded`, the library laned was started from, the signal API was redesigned three times in one day (jEnbuska/yielded#239, jEnbuska/yielded#258, jEnbuska/yielded#262), each started without weighing what it disturbed. This applies to every session, Planning and ticket sessions alike.
 
 - Before agreeing to, ticketing or starting a big change, weigh it and say what it costs. A change is big when it touches many files or flows, is breaking, reopens or undoes recently merged work, conflicts with open PRs or tickets, or is likely to open new issues.
 - Say what it conflicts with and the churn it brings, a smaller alternative if there is one, and a recommendation for or against. Then do what the maintainer decides.
@@ -61,7 +61,7 @@ Before finishing a change, which is after pushing it and before marking its PR r
 
 ## Secrets
 
-The repository is public. No secret or token is ever committed, in any file, branch or commit, including tests, fixtures, examples and docs. There is no npm token anywhere: the Release workflow ([jEnbuska/yielded#34](https://github.com/jEnbuska/yielded/issues/34)) will publish with trusted publishing (OIDC), and until it's in place the user publishes by hand. Write placeholders such as `<your-token>` in docs, never a realistic-looking value. GitHub's secret scanning with push protection is the backstop; there is no gitleaks scan. Sessions never ask for, read or handle a real token.
+The repository is public. No secret or token is ever committed, in any file, branch or commit, including tests, fixtures, examples and docs. There is no npm token anywhere: the Release workflow ([#5](https://github.com/jEnbuska/laned/issues/5)) will publish with trusted publishing (OIDC), and until it's in place the user publishes by hand. Write placeholders such as `<your-token>` in docs, never a realistic-looking value. GitHub's secret scanning with push protection is the backstop; there is no gitleaks scan. Sessions never ask for, read or handle a real token.
 
 ## Security vulnerabilities
 
@@ -99,18 +99,18 @@ Vulnerabilities are reported privately, through the repository's [Report a vulne
 - One session handles one ticket. Never give a session a group of tickets; the one exception is two tickets so tightly coupled that one PR closes both, which stay with that PR's session.
 - The Planning session (the one that writes tickets) starts ticket sessions. A ticket session may start a session only for a sub-issue of its own ticket, or when the user chose that (next rule), each in its own worktree on its own branch. For any other work it finds, it writes a ticket or tells the Planning session, which starts a session for it.
 - When the user asks a ticket session to start a session, or says something that would make it start one, the ticket session first asks the user which session should start it: itself, as its own child session, or the Planning session, its parent. It skips the question only when the user already said which. The new session still gets a ticket of its own first.
-- Session titles are `<PREFIX> #<TICKET_NUMBER> <description>`, with the ticket type's prefix (above), for example `BUG #40 One count rule for every flow`, from the start. The PR's number never goes in the title, so the session isn't renamed when its PR opens. The Planning session keeps its own title.
-- In what a session says to the maintainer (its chat, its wrap-up, its reports to the Planning session), it names work by its ticket's number and title, for example "#183 Async flatMap doesn't close a plain inner iterator", never by a PR number alone: issues and PRs share one number sequence, so a bare number doesn't say which it is. When it means the PR itself (to review, merge or rebase), it says "#183's PR", linked to the PR. Two tickets that one PR closes are named together. On GitHub nothing changes: PR bodies, comments and `Closes #N` keep their numbers, since GitHub links them.
+- Session titles are `<PREFIX> #<TICKET_NUMBER> <description>`, with the ticket type's prefix (above), for example `BUG #38 find leaves the source open`, from the start. The PR's number never goes in the title, so the session isn't renamed when its PR opens. The Planning session keeps its own title.
+- In what a session says to the maintainer (its chat, its wrap-up, its reports to the Planning session), it names work by its ticket's number and title, for example "#38 find leaves the source open", never by a PR number alone: issues and PRs share one number sequence, so a bare number doesn't say which it is. When it means the PR itself (to review, merge or rebase), it says "#38's PR", linked to the PR. Two tickets that one PR closes are named together. On GitHub nothing changes: PR bodies, comments and `Closes #N` keep their numbers, since GitHub links them.
 
 ## Branches, commits and PRs
 
-PRs go into `dev`, except the release PR from `dev` into `main`.
+PRs go into `dev`, except the release PR from `dev` into `main`. There is no `main` yet: the maintainer creates it ([#2](https://github.com/jEnbuska/laned/issues/2)), and nothing has been released, so for now every PR goes into `dev`.
 
-- Branch names are `<TICKET_NUMBER>-<name>`, for example `38-sync-reduce`. `hotfix/*` branches have no ticket.
-- Commit subjects are `<N> <subject>`, with no `#`, for example `38 Return the value from sync reduce`. Git drops lines that start with `#` when it opens a message in the editor, so a `#N` subject would be lost. `hotfix/*` commits have no ticket number, and Dependabot's start with `Dependabot:`.
+- Branch names are `<TICKET_NUMBER>-<name>`, for example `38-find-closes-source`. `hotfix/*` branches have no ticket.
+- Commit subjects are `<N> <subject>`, with no `#`, for example `38 Close the source when find stops early`. Git drops lines that start with `#` when it opens a message in the editor, so a `#N` subject would be lost. `hotfix/*` commits have no ticket number, and Dependabot's start with `Dependabot:`.
 - Commit with the GitHub noreply address (`git config user.email`), never a private one: GitHub refuses pushes that expose a private address.
 - Sessions commit and push without asking first.
-- A PR's title is `<PREFIX> <branch>: <few words>`: its ticket type's prefix ("Tickets and sessions"), its branch name, a colon and a few words on what it changes, for example `BUG 38-sync-reduce: return the value, not a Promise`. A hotfix PR takes the prefix of what it changes. The release PR is titled `Release <version>`, and Dependabot's PRs keep their own titles.
+- A PR's title is `<PREFIX> <branch>: <few words>`: its ticket type's prefix ("Tickets and sessions"), its branch name, a colon and a few words on what it changes, for example `BUG 38-find-closes-source: close the source when find stops early`. A hotfix PR takes the prefix of what it changes. The release PR is titled `Release <version>`, and Dependabot's PRs keep their own titles.
 - Every PR into `dev` links an open issue with `Closes #N`, `Fixes #N` or `Resolves #N`, unless it's a hotfix or Dependabot PR; the `PR rules` check fails otherwise. A ready PR that closes a `bug` issue also needs its "Reproduction" section (below).
 - Open a draft PR as soon as work on a ticket starts, with an empty commit if there's nothing to commit yet, saying what's planned and what's done. Push often and keep the body current.
 - Source commits are pushed first, so the maintainer can start reviewing early: once a change is written (code, tests, docs), the session commits and pushes it, then runs the checks from "Commands" and pushes what they need fixed as further commits. A bug's PR keeps the order of the bug fix rule below (the tests-only commit, its finished, failed run, then `src/`), and pushes early only after that.
@@ -138,4 +138,4 @@ PRs go into `dev`, except the release PR from `dev` into `main`.
 ## Merging and releasing
 
 - Only the user merges. A session never merges a PR or turns on auto-merge unless the user tells it to for that specific PR, and approval for one PR doesn't carry over to another. Sessions use the user's GitHub login, so GitHub can't enforce this for them.
-- Only the user releases and publishes to npm: from Actions → Release once the Release workflow (jEnbuska/yielded#34) is in place, and by hand until then (CONTRIBUTING.md's "Releases"). Sessions never run the Release workflow, never run `npm publish`, `pnpm publish` or `pnpm publish:beta`, and never push to `main` or create tags. The one exception is a `dry_run` run of the Release workflow, only when the user asks for one.
+- Only the user releases and publishes to npm: from Actions → Release once the Release workflow ([#5](https://github.com/jEnbuska/laned/issues/5)) is in place, and by hand until then (CONTRIBUTING.md's "Releases"). Sessions never run the Release workflow, never run `npm publish`, `pnpm publish` or `pnpm publish:beta`, and never push to `main` or create tags. The one exception is a `dry_run` run of the Release workflow, only when the user asks for one.
