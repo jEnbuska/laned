@@ -1,8 +1,9 @@
 /**
  * Claude Code `PreToolUse` hook on `Bash`, set up in `.claude/settings.json`.
  * That file lets a session run `git push --force-with-lease` without asking,
- * so that it can push its own PR's branch after a rebase (jEnbuska/yielded#215). This hook
- * makes sure such a push can't do anything else.
+ * so that it can push its own PR's branch after a rebase (decided in yielded,
+ * jEnbuska/yielded#215). This hook makes sure such a push can't do anything
+ * else.
  *
  * It reads the hook's JSON input from stdin. When the command is a `git push`
  * that can overwrite or delete what's on GitHub (`--force`, `-f`,
