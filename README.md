@@ -297,7 +297,10 @@ try {
 `for await…of` reads a pipeline, and leaving the loop early closes the source:
 
 ```ts
-for await (const n of Laned([1, 2, 3], Laned.map((n) => n * 2))) {
+for await (const n of Laned(
+  [1, 2, 3],
+  Laned.map((n) => n * 2),
+)) {
   // 2, then 4, then 6
 }
 ```
