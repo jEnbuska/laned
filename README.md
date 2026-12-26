@@ -2,7 +2,7 @@
 
 A TypeScript library for lazy async pipelines, over sync and async sources alike. A pipeline is one call: a source, then the operators it runs through, then a resolver that reads it and gives a `Promise` of the result.
 
-[![CI](https://img.shields.io/github/actions/workflow/status/jEnbuska/laned/ci.yml?branch=main&label=CI)](https://github.com/jEnbuska/laned/actions)
+[![CI](https://img.shields.io/github/actions/workflow/status/jEnbuska/laned/ci.yml?branch=dev&label=CI)](https://github.com/jEnbuska/laned/actions)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9+-blue.svg)](https://www.typescriptlang.org/)
 [![Node](https://img.shields.io/badge/Node.js-22+-green.svg)](https://nodejs.org/)
 [![npm](https://img.shields.io/badge/npm-laned-red.svg)](https://www.npmjs.com/package/laned)
