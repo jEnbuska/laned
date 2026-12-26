@@ -10,7 +10,7 @@
     "smoke-test": "tsc && node dist/index.js"
   },
   "dependencies": {
-    "laned": "workspace:*"
+    "@jenbuska/laned": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^5.9.3"

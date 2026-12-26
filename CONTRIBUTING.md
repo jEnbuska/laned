@@ -126,7 +126,7 @@ Dependabot keeps the GitHub Actions in the workflows up to date and does nothing
 
 ## Releases
 
-Only the maintainer releases. Nothing has been released yet: the first release waits for the `main` branch ([#2](https://github.com/jEnbuska/laned/issues/2)) and the npm name ([#3](https://github.com/jEnbuska/laned/issues/3)). A release publishes `dev`'s current commit to npm as the version in `package.json`.
+Only the maintainer releases. Nothing has been released yet: the first release waits for the `main` branch ([#2](https://github.com/jEnbuska/laned/issues/2)) and the npm name ([#14](https://github.com/jEnbuska/laned/issues/14)). A release publishes `dev`'s current commit to npm as the version in `package.json`.
 
 1. In a PR into `dev`, set the new version in `package.json`, following [Semantic Versioning](https://semver.org/), and run `pnpm changelog release <version>`. It adds the entries of every file in `changes/` to `CHANGELOG.md` under `## [<version>] - <today>`, grouped by section with BREAKING entries first, and deletes the files. It changes nothing if a file is invalid, there are none, or the version is already in `CHANGELOG.md`.
 2. Open the release PR from `dev` into `main`, titled `Release <version>`:

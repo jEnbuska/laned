@@ -202,7 +202,7 @@ importers:
 
   examples/node-ts:
     dependencies:
-      laned:
+      '@jenbuska/laned':
         specifier: workspace:*
         version: link:../..
     devDependencies:
@@ -212,7 +212,7 @@ importers:
 
   examples/playground:
     dependencies:
-      laned:
+      '@jenbuska/laned':
         specifier: workspace:*
         version: link:../..
       react:
@@ -240,7 +240,7 @@ importers:
 
   examples/react-vite:
     dependencies:
-      laned:
+      '@jenbuska/laned':
         specifier: workspace:*
         version: link:../..
       react:
