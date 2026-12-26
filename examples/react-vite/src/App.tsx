@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Laned } from "laned";
+import { Laned } from "@jenbuska/laned";
 
 function App() {
   const [count, setCount] = useState(0);
