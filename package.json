@@ -63,7 +63,7 @@
     "@types/node": "^22.20.7",
     "@vitest/coverage-v8": "^5.1.2",
     "@vitest/ui": "^5.1.2",
-    "knip": "^6.48.0",
+    "knip": "^6.57.0",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
     "publint": "^0.3.25",
