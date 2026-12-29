@@ -1,4 +1,4 @@
-import { Laned } from "laned";
+import { Laned } from "@jenbuska/laned";
 
 // A sync source: filter even numbers and double them
 const evens = await Laned(

@@ -12,6 +12,7 @@ export default defineConfig({
   dts: true,
   sourcemap: true,
   minify: true,
+  outputOptions: { keepNames: true }, // minify would rename the functions
   // Checks package.json's exports, types and files against what was built
   publint: true,
   // Checks that TypeScript resolves the types the way consumers import them.

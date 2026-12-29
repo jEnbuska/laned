@@ -5,11 +5,11 @@ A TypeScript library for lazy async pipelines, over sync and async sources alike
 [![CI](https://img.shields.io/github/actions/workflow/status/jEnbuska/laned/ci.yml?branch=dev&label=CI)](https://github.com/jEnbuska/laned/actions)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9+-blue.svg)](https://www.typescriptlang.org/)
 [![Node](https://img.shields.io/badge/Node.js-22+-green.svg)](https://nodejs.org/)
-[![npm](https://img.shields.io/badge/npm-laned-red.svg)](https://www.npmjs.com/package/laned)
-[![Zero Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](https://www.npmjs.com/package/laned?activeTab=dependencies)
+[![npm](https://img.shields.io/badge/npm-%40jenbuska%2Flaned-red.svg)](https://www.npmjs.com/package/@jenbuska/laned)
+[![Zero Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](https://www.npmjs.com/package/@jenbuska/laned?activeTab=dependencies)
 
 ```ts
-import { Laned } from "laned";
+import { Laned } from "@jenbuska/laned";
 
 const loadUser = async (id) => ({ id, active: id !== 2 });
 
@@ -53,7 +53,7 @@ With `skipLibCheck: true`, TypeScript doesn't check the package's declarations, 
 ## Installation
 
 ```bash
-npm install laned
+npm install @jenbuska/laned
 ```
 
 ## A pipeline
@@ -297,7 +297,10 @@ try {
 `for await…of` reads a pipeline, and leaving the loop early closes the source:
 
 ```ts
-for await (const n of Laned([1, 2, 3], Laned.map((n) => n * 2))) {
+for await (const n of Laned(
+  [1, 2, 3],
+  Laned.map((n) => n * 2),
+)) {
   // 2, then 4, then 6
 }
 ```
@@ -408,7 +411,7 @@ Everything it gives, it yields. It is finished when it returns, and the source i
 An operator is a function that returns `{ run }`, with the generator function. Around it is the function you call to make the operator, so there are three levels. Each level is there for something:
 
 ```ts
-import { Laned, type ICreateOperator } from "laned";
+import { Laned, type ICreateOperator } from "@jenbuska/laned";
 
 /** Gives every `step`th item. */
 function every<T>(step: number): ICreateOperator<T> {
@@ -479,7 +482,7 @@ The package carries its own documentation: every operator, resolver and option h
 - The operators are functions on `Laned`. The resolvers (`toArray()`, `first()`, `reduce()` and the others) are methods of what `Laned(…)` returns, and each gives a `Promise`.
 - An operator's callback may be async. A resolver's callback may not.
 - A pipeline is read once: a second resolver on the same pipeline rejects. Call `Laned(…)` again for each read.
-- Before using an operator, a resolver or an option, read its JSDoc in `node_modules/laned/dist/index.d.ts`, or `node_modules/laned/README.md`.
+- Before using an operator, a resolver or an option, read its JSDoc in `node_modules/@jenbuska/laned/dist/index.d.ts`, or `node_modules/@jenbuska/laned/README.md`.
 ```
 
 ## Coming from `@jenbuska/yielded`
