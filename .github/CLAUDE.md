@@ -13,7 +13,7 @@ CI (`.github/workflows/ci.yml`) has four jobs:
 - **`Node example (22)`, `(24)` and `(26)`**: builds the library with the Node.js in `.nvmrc`, then runs `examples/node-ts`'s `smoke-test` script with the matrix version.
 - **`Browser example (chromium)`, `(firefox)` and `(webkit)`**: `examples/react-vite`'s Playwright tests, one browser per job.
 
-Both Node.js matrices are every major version `engines` (`>=22`) allows; keep them in step with it. The library calls the Iterator helpers and `Promise.withResolvers` directly, with no polyfills, so don't add a version that lacks them.
+Both Node.js matrices are every major version `engines` (`>=22.12`) allows; keep them in step with it. The library calls the Iterator helpers and `Promise.withResolvers` directly, with no polyfills, so don't add a version that lacks them.
 
 What runs when:
 

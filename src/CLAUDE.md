@@ -69,7 +69,7 @@ Rules:
 
 ## Runtimes
 
-Code must run on the oldest runtimes the library supports: Node.js 22 (`engines`) and Chrome/Edge 122, Firefox 131 and Safari 18.4. They all have the native `Iterator` object and `Promise.withResolvers`, which the library calls directly. The bundle's syntax is ES2022 (`tsdown.config.ts`). A built-in newer than these runtimes needs the user's OK, since it raises the supported versions, which is a breaking change.
+Code must run on the oldest runtimes the library supports: Node.js 22.12 (`engines`) and Chrome/Edge 122, Firefox 131 and Safari 18.4. They all have the native `Iterator` object and `Promise.withResolvers`, which the library calls directly. The bundle's syntax is ES2022 (`tsdown.config.ts`). A built-in newer than these runtimes needs the user's OK, since it raises the supported versions, which is a breaking change.
 
 ## Docs
 
