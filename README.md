@@ -37,6 +37,21 @@ await Laned(
 
 **Node.js:** 22 or newer. CI tests the library on Node.js 22, 24 and 26.
 
+**CommonJS:** the package is an ES module only, so `import` it. `require("@jenbuska/laned")` isn't supported and fails with `ERR_PACKAGE_PATH_NOT_EXPORTED`. Node.js can `require` an ES module only from 22.12 on ([its documentation](https://nodejs.org/docs/latest-v22.x/api/modules.html#loading-ecmascript-modules-using-require)), so `require` would work on only a part of the Node.js versions above. A CommonJS file loads the package with `import()` instead, which works on all of them:
+
+```js
+async function main() {
+  const { Laned } = await import("@jenbuska/laned");
+
+  await Laned(
+    [1, 2, 3],
+    Laned.map((n) => n * 2),
+  ).toArray();
+  // => [2, 4, 6]
+}
+main();
+```
+
 **Browsers:** Chrome 122, Firefox 131 and Safari 18.4 or newer, the first versions with the native `Iterator` object, which the library uses. Edge is Chromium-based, so Edge 122 or newer works too. The published bundle is ES2022 syntax with no runtime dependencies, so it needs no extra configuration.
 
 CI runs the browser example ([`examples/react-vite`](examples/react-vite)) with Playwright in its current Chromium, Firefox and WebKit builds, WebKit standing in for Safari. It doesn't test the minimum versions above.
