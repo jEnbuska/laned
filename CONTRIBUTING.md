@@ -9,7 +9,7 @@ Laned has two long-lived branches:
 
 ## Setting up
 
-You need Node.js 24 (the version in [`.nvmrc`](.nvmrc)) and pnpm, in the version pinned in `packageManager` in [`package.json`](package.json). With [Corepack](https://nodejs.org/api/corepack.html), `corepack enable` picks it up. The library itself supports Node.js 22 and newer (`engines` in `package.json`), and CI runs the tests and the Node example on Node 22, 24 and 26.
+You need Node.js 24 (the version in [`.nvmrc`](.nvmrc)) and pnpm, in the version pinned in `packageManager` in [`package.json`](package.json). With [Corepack](https://nodejs.org/api/corepack.html), `corepack enable` picks it up. The library itself supports Node.js 22.12 and newer (`engines` in `package.json`), and CI runs the tests and the Node example on Node 22, 24 and 26.
 
 ```bash
 pnpm install --frozen-lockfile
