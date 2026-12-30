@@ -17,7 +17,7 @@ import type { ICreateOperator } from "../protocol.ts";
  *
  * @param predicate Called with each item and its index, which counts from
  *   0. Or a
- *   definition, `{ init, oneAtATime? }`, whose `init` returns that function
+ *   definition, `{ init, maxConcurrent? }`, whose `init` returns that function
  *   for each `Laned(…)`: see `IStatefulCallback`.
  * @returns An operator for `Laned(source, …operators)`.
  * @throws {TypeError} When `predicate` is neither a function nor such a
@@ -47,7 +47,7 @@ export function takeWhile(
     (next: any, index: number) => boolean | Promise<boolean>
   >,
 ): ICreateOperator<any> {
-  const { init } = getCallbackArgs("takeWhile", "predicate", predicate); // its oneAtATime changes nothing: takeWhile has one copy anyway
+  const { init } = getCallbackArgs("takeWhile", "predicate", predicate); // its maxConcurrent changes nothing: takeWhile has one copy anyway
   return function initTakeWhile() {
     const callback = init();
     return {

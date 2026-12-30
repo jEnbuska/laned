@@ -14,7 +14,7 @@ import type { ICreateOperator } from "../protocol.ts";
  * with that error.
  *
  * @param mapper Called with each item and its index, which counts from 0. Or a
- *   definition, `{ init, oneAtATime? }`, whose `init` returns that function
+ *   definition, `{ init, maxConcurrent? }`, whose `init` returns that function
  *   for each `Laned(…)`: see `IStatefulCallback`.
  * @returns An operator for `Laned(source, …operators)`.
  * @throws {TypeError} When `mapper` is neither a function nor such a

@@ -19,7 +19,7 @@ import { isNonEmptyArray } from "../utils/array.ts";
  *
  * @param predicate Called with the group so far, the next item and that
  *   item's index, which counts from 0. It isn't called for the first item. Or a
- *   definition, `{ init, oneAtATime? }`, whose `init` returns that function
+ *   definition, `{ init, maxConcurrent? }`, whose `init` returns that function
  *   for each `Laned(…)`: see `IStatefulCallback`.
  * @returns An operator for `Laned(source, …operators)`.
  * @throws {TypeError} When `predicate` is neither a function nor such a
@@ -54,7 +54,7 @@ export function batch<T>(
     (acc: [T, ...T[]], next: T, index: number) => boolean | Promise<boolean>
   >,
 ): ICreateOperator<T, [T, ...T[]]> {
-  const { init } = getCallbackArgs("batch", "predicate", predicate); // its oneAtATime changes nothing: batch has one copy anyway
+  const { init } = getCallbackArgs("batch", "predicate", predicate); // its maxConcurrent changes nothing: batch has one copy anyway
   return function initBatch() {
     const callback = init();
     return {

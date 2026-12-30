@@ -61,7 +61,7 @@ function toAsyncIterable<T>(value: IFlatMapResult<T>): AsyncIterable<T> {
  * it that stops early, such as `take`, leaves the rest unread and closes it.
  *
  * @param mapper Called with each item and its index, which counts from 0. Or a
- *   definition, `{ init, oneAtATime? }`, whose `init` returns that function
+ *   definition, `{ init, maxConcurrent? }`, whose `init` returns that function
  *   for each `Laned(…)`: see `IStatefulCallback`.
  * @returns An operator for `Laned(source, …operators)`.
  * @throws {TypeError} When `mapper` is neither a function nor such a

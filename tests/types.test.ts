@@ -501,13 +501,13 @@ describe("resolvers", () => {
   });
 });
 
-describe("a callback with state: a definition, { init, oneAtATime? }", () => {
+describe("a callback with state: a definition, { init, maxConcurrent? }", () => {
   function scan<T, TAcc>(
     reducer: (acc: TAcc, next: T) => TAcc,
     initial: TAcc,
   ): IStatefulCallback<(next: T) => TAcc> {
     return {
-      oneAtATime: true,
+      maxConcurrent: 1,
       init: () => {
         let acc = initial;
         return (next) => (acc = reducer(acc, next));
@@ -644,9 +644,9 @@ describe("a callback with state: a definition, { init, oneAtATime? }", () => {
       ),
     ).not.toThrow();
     expect(() =>
-      // @ts-expect-error oneAtATime is a boolean
-      Laned.map({ init: () => (n: number) => n, oneAtATime: "yes" }),
-    ).toThrow(TypeError);
+      // @ts-expect-error maxConcurrent is a number
+      Laned.map({ init: () => (n: number) => n, maxConcurrent: "2" }),
+    ).toThrow(RangeError);
     // @ts-expect-error init returns the callback, and is not the callback
     expect(() => Laned.map({ init: (n: number) => n })).not.toThrow();
   });

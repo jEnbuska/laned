@@ -6,6 +6,7 @@
 // the plain callback's first, a helper written inline, as in
 // `map(scan((sum, n) => sum + n, 0))`, gets no types from the source.
 import { assertIsCallback } from "./utils.ts";
+import { asConcurrentCount } from "../pipeline/options.ts";
 import { describe } from "../utils/error.ts";
 
 /**
@@ -17,10 +18,11 @@ import { describe } from "../utils/error.ts";
  *   called, so what the callback remembers starts from the beginning in
  *   every pipeline, also when its operator is kept in a variable. What it
  *   throws is thrown by `Laned(…)`.
- * - `oneAtATime`: `true` has the operator call the callback for one item at
- *   a time, whatever the pipeline's `concurrent` is. Without it, the calls
- *   of a pipeline with a `concurrent` above 1 run several at once and share
- *   what `init` declared: change that in one go, never across an `await`.
+ * - `maxConcurrent`: the most calls of the callback that run at once,
+ *   whatever the pipeline's `concurrent` is: an integer from 1 to 50, as an
+ *   operator's own. Without it, as many as the pipeline has. The calls that
+ *   run at once share what `init` declared: change that in one go, never
+ *   across an `await`, or say `maxConcurrent: 1`.
  *
  * @example
  * ```ts
@@ -30,7 +32,7 @@ import { describe } from "../utils/error.ts";
  *   initial: TAcc,
  * ): IStatefulCallback<(item: T) => TAcc> {
  *   return {
- *     oneAtATime: true,
+ *     maxConcurrent: 1, // each answer needs the one before it
  *     init: () => {
  *       let acc = initial; // once for each `Laned(…)`
  *       return (item) => (acc = reducer(acc, item));
@@ -43,11 +45,19 @@ import { describe } from "../utils/error.ts";
  * // => [1, 3, 6]
  * await Laned([1, 2, 3], runningTotal).toArray();
  * // => [1, 3, 6]
+ *
+ * // No state, only a limit: four users are loaded at a time, and two saved.
+ * await Laned(
+ *   ids,
+ *   Laned.map(loadUser),
+ *   Laned.map({ init: () => saveUser, maxConcurrent: 2 }),
+ *   { concurrent: 4 },
+ * ).toArray();
  * ```
  */
 export type IStatefulCallback<Cb extends (...args: any[]) => any> = {
   init: () => Cb; // Cb as it is: through Parameters and ReturnType nothing is inferred
-  oneAtATime?: boolean;
+  maxConcurrent?: number;
 };
 
 export type LanedCallback<Cb extends (...args: any[]) => any> =
@@ -58,7 +68,7 @@ export function getCallbackArgs<Cb extends (...args: any[]) => any>(
   method: string,
   name: string,
   arg: LanedCallback<Cb>,
-): { init: () => Cb; maxConcurrent: 1 | undefined } {
+): IStatefulCallback<Cb> {
   if (typeof arg === "function") {
     return {
       init: () => arg,
@@ -66,11 +76,12 @@ export function getCallbackArgs<Cb extends (...args: any[]) => any>(
     };
   }
   if (arg && typeof arg === "object" && "init" in arg) {
-    const { init, oneAtATime } = arg;
+    const { init, maxConcurrent } = arg;
     assertIsCallback(method, `${name}.init`, init);
-    if (oneAtATime !== undefined && typeof oneAtATime !== "boolean") {
-      throw new TypeError(
-        `${method}(${name}): ${name}.oneAtATime must be a boolean, but got ${describe(oneAtATime)}`,
+    if (maxConcurrent !== undefined) {
+      asConcurrentCount(
+        maxConcurrent,
+        `${method}(${name}): ${name}.maxConcurrent`, // here, so it throws where it is written, and for takeWhile and batch too, which don't use it
       );
     }
     return {
@@ -79,7 +90,7 @@ export function getCallbackArgs<Cb extends (...args: any[]) => any>(
         assertIsCallback(method, `${name}.init()`, callback); // here, so no operator checks it again
         return callback;
       },
-      maxConcurrent: oneAtATime ? 1 : undefined,
+      maxConcurrent,
     };
   }
   throw new TypeError(

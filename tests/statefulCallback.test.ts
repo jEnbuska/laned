@@ -3,7 +3,7 @@ import { Laned, type IStatefulCallback } from "../src/index.ts";
 import { later, sources, tracked } from "./utils.ts";
 
 // A callback with state: an operator's callback given as a definition,
-// `{ init, oneAtATime? }`, whose `init` makes the callback once for each
+// `{ init, maxConcurrent? }`, whose `init` makes the callback once for each
 // `Laned(…)`.
 
 /** A mapper that gives what `reducer` has made of the items so far. */
@@ -12,7 +12,7 @@ function scan<T, TAcc>(
   initial: TAcc,
 ): IStatefulCallback<(next: T) => TAcc> {
   return {
-    oneAtATime: true,
+    maxConcurrent: 1,
     init: () => {
       let acc = initial;
       return (next) => (acc = reducer(acc, next));
@@ -25,7 +25,7 @@ function distinctBy<T>(
   selector: (next: T) => unknown,
 ): IStatefulCallback<(next: T) => boolean> {
   return {
-    oneAtATime: true,
+    maxConcurrent: 1,
     init: () => {
       const seen = new Set<unknown>();
       return (next) => {
@@ -243,13 +243,13 @@ describe("init is called once for each Laned(…), when that is called", () => {
   });
 });
 
-describe("oneAtATime: how many of the callback's calls run at once", () => {
+describe("maxConcurrent: how many of the callback's calls run at once", () => {
   // A running total that reads its sum, waits and writes it, and counts the
   // calls that are going on at once.
-  const slowTotal = (oneAtATime?: boolean) => {
+  const slowTotal = (maxConcurrent?: number) => {
     const calls = { now: 0, most: 0 };
     const definition: IStatefulCallback<(n: number) => Promise<number>> = {
-      oneAtATime,
+      maxConcurrent,
       init: () => {
         let sum = 0;
         return async (n) => {
@@ -263,10 +263,10 @@ describe("oneAtATime: how many of the callback's calls run at once", () => {
     };
     return { calls, definition };
   };
-  const numbers = [1, 2, 3, 4, 5, 6];
-  const totals = [1, 3, 6, 10, 15, 21];
+  const numbers = [1, 2, 3, 4, 5, 6, 7, 8];
+  const totals = [1, 3, 6, 10, 15, 21, 28, 36];
 
-  describe("without it", () => {
+  describe("without it: as many as the pipeline has", () => {
     test("one item at a time: one call at once, and the totals", async () => {
       const { calls, definition } = slowTotal();
       const result = Laned(numbers, Laned.map(definition));
@@ -274,76 +274,67 @@ describe("oneAtATime: how many of the callback's calls run at once", () => {
       expect(calls.most).toBe(1);
     });
 
-    test("concurrent 3, many-per-step: three calls at once, which overwrite each other's sum", async () => {
+    test("concurrent 4, many-per-step: four calls at once, which overwrite each other's sum", async () => {
       const { calls, definition } = slowTotal();
-      const result = Laned(numbers, Laned.map(definition), { concurrent: 3 });
+      const result = Laned(numbers, Laned.map(definition), { concurrent: 4 });
       expect(await result.toArray()).not.toEqual(totals);
-      expect(calls.most).toBe(3);
+      expect(calls.most).toBe(4);
     });
 
-    test("concurrent 3, unordered: three calls at once", async () => {
+    test("concurrent 4, unordered: four calls at once", async () => {
       const { calls, definition } = slowTotal();
       const result = Laned(numbers, Laned.map(definition), {
-        concurrent: [3, "unordered"],
+        concurrent: [4, "unordered"],
       });
       expect(await result.toArray()).not.toEqual(totals);
-      expect(calls.most).toBe(3);
+      expect(calls.most).toBe(4);
     });
 
-    test("concurrent 3, one-per-step: one call at once, as every operator has there", async () => {
+    test("concurrent 4, one-per-step: one call at once, as every operator has there", async () => {
       const { calls, definition } = slowTotal();
       const result = Laned(numbers, Laned.map(definition), {
-        concurrent: [3, "one-per-step"],
+        concurrent: [4, "one-per-step"],
       });
       expect(await result.toArray()).toEqual(totals);
       expect(calls.most).toBe(1);
     });
   });
 
-  describe("oneAtATime: false is the same as without it", () => {
-    test("concurrent 3, many-per-step: three calls at once", async () => {
-      const { calls, definition } = slowTotal(false);
-      const result = Laned(numbers, Laned.map(definition), { concurrent: 3 });
-      expect(await result.toArray()).not.toEqual(totals);
-      expect(calls.most).toBe(3);
-    });
-  });
-
-  describe("oneAtATime: true", () => {
-    test("one item at a time: one call at once, and the totals", async () => {
-      const { calls, definition } = slowTotal(true);
+  describe("maxConcurrent: 2", () => {
+    test("one item at a time: one call at once, since the pipeline has no more", async () => {
+      const { calls, definition } = slowTotal(2);
       const result = Laned(numbers, Laned.map(definition));
       expect(await result.toArray()).toEqual(totals);
       expect(calls.most).toBe(1);
     });
 
-    test("concurrent 3, many-per-step: one call at once, and the totals", async () => {
-      const { calls, definition } = slowTotal(true);
-      const result = Laned(numbers, Laned.map(definition), { concurrent: 3 });
-      expect(await result.toArray()).toEqual(totals);
-      expect(calls.most).toBe(1);
+    test("concurrent 4, many-per-step: two calls at once, and every item is given", async () => {
+      const { calls, definition } = slowTotal(2);
+      const result = Laned(numbers, Laned.map(definition), { concurrent: 4 });
+      expect(await result.toArray()).toHaveLength(8);
+      expect(calls.most).toBe(2);
     });
 
-    test("concurrent 3, unordered: one call at once, and the totals", async () => {
-      const { calls, definition } = slowTotal(true);
+    test("concurrent 4, unordered: two calls at once, and every item is given", async () => {
+      const { calls, definition } = slowTotal(2);
       const result = Laned(numbers, Laned.map(definition), {
-        concurrent: [3, "unordered"],
+        concurrent: [4, "unordered"],
+      });
+      expect(await result.toArray()).toHaveLength(8);
+      expect(calls.most).toBe(2);
+    });
+
+    test("concurrent 4, one-per-step: one call at once", async () => {
+      const { calls, definition } = slowTotal(2);
+      const result = Laned(numbers, Laned.map(definition), {
+        concurrent: [4, "one-per-step"],
       });
       expect(await result.toArray()).toEqual(totals);
       expect(calls.most).toBe(1);
     });
 
-    test("concurrent 3, one-per-step: one call at once, and the totals", async () => {
-      const { calls, definition } = slowTotal(true);
-      const result = Laned(numbers, Laned.map(definition), {
-        concurrent: [3, "one-per-step"],
-      });
-      expect(await result.toArray()).toEqual(totals);
-      expect(calls.most).toBe(1);
-    });
-
-    test("the other operators of the pipeline keep their three calls at once", async () => {
-      const { calls, definition } = slowTotal(true);
+    test("concurrent 4: the other operators of the pipeline keep their four calls at once", async () => {
+      const { calls, definition } = slowTotal(2);
       const loading = { now: 0, most: 0 };
       const result = Laned(
         numbers,
@@ -354,21 +345,64 @@ describe("oneAtATime: how many of the callback's calls run at once", () => {
           return n;
         }),
         Laned.map(definition),
-        { concurrent: 3 },
+        { concurrent: 4 },
       );
+      expect(await result.toArray()).toHaveLength(8);
+      expect(loading.most).toBe(4);
+      expect(calls.most).toBe(2);
+    });
+  });
+
+  describe("maxConcurrent: 4, above the pipeline's concurrent", () => {
+    test("concurrent 2, many-per-step: two calls at once, the pipeline's", async () => {
+      const { calls, definition } = slowTotal(4);
+      const result = Laned(numbers, Laned.map(definition), { concurrent: 2 });
+      expect(await result.toArray()).toHaveLength(8);
+      expect(calls.most).toBe(2);
+    });
+  });
+
+  describe("maxConcurrent: 1", () => {
+    test("one item at a time: one call at once, and the totals", async () => {
+      const { calls, definition } = slowTotal(1);
+      const result = Laned(numbers, Laned.map(definition));
       expect(await result.toArray()).toEqual(totals);
-      expect(loading.most).toBe(3);
+      expect(calls.most).toBe(1);
+    });
+
+    test("concurrent 4, many-per-step: one call at once, and the totals", async () => {
+      const { calls, definition } = slowTotal(1);
+      const result = Laned(numbers, Laned.map(definition), { concurrent: 4 });
+      expect(await result.toArray()).toEqual(totals);
+      expect(calls.most).toBe(1);
+    });
+
+    test("concurrent 4, unordered: one call at once, and the totals", async () => {
+      const { calls, definition } = slowTotal(1);
+      const result = Laned(numbers, Laned.map(definition), {
+        concurrent: [4, "unordered"],
+      });
+      expect(await result.toArray()).toEqual(totals);
+      expect(calls.most).toBe(1);
+    });
+
+    test("concurrent 4, one-per-step: one call at once, and the totals", async () => {
+      const { calls, definition } = slowTotal(1);
+      const result = Laned(numbers, Laned.map(definition), {
+        concurrent: [4, "one-per-step"],
+      });
+      expect(await result.toArray()).toEqual(totals);
       expect(calls.most).toBe(1);
     });
   });
 
   describe("an operator that has one copy anyway", () => {
-    test("takeWhile, concurrent 3, with oneAtATime: false: one call at once", async () => {
+    test("takeWhile, concurrent 4, with maxConcurrent: 3: one call at once", async () => {
       const calls = { now: 0, most: 0 };
       const result = Laned(
         numbers,
         Laned.takeWhile({
-          oneAtATime: false,
+          maxConcurrent: 3,
           init: () => async (n: number) => {
             calls.most = Math.max(calls.most, ++calls.now);
             await later(undefined, 3);
@@ -376,18 +410,18 @@ describe("oneAtATime: how many of the callback's calls run at once", () => {
             return n < 5;
           },
         }),
-        { concurrent: 3 },
+        { concurrent: 4 },
       );
       expect(await result.toArray()).toEqual([1, 2, 3, 4]);
       expect(calls.most).toBe(1);
     });
 
-    test("batch, concurrent 3, with oneAtATime: false: one call at once", async () => {
+    test("batch, concurrent 4, with maxConcurrent: 3: one call at once", async () => {
       const calls = { now: 0, most: 0 };
       const result = Laned(
         numbers,
         Laned.batch({
-          oneAtATime: false,
+          maxConcurrent: 3,
           init: () => async (group: number[]) => {
             calls.most = Math.max(calls.most, ++calls.now);
             await later(undefined, 3);
@@ -395,12 +429,13 @@ describe("oneAtATime: how many of the callback's calls run at once", () => {
             return group.length < 2;
           },
         }),
-        { concurrent: 3 },
+        { concurrent: 4 },
       );
       expect(await result.toArray()).toEqual([
         [1, 2],
         [3, 4],
         [5, 6],
+        [7, 8],
       ]);
       expect(calls.most).toBe(1);
     });
@@ -426,12 +461,48 @@ describe("a definition that is wrong", () => {
     );
   });
 
-  test("a oneAtATime that is no boolean is a TypeError where it is written", () => {
+  test("a maxConcurrent of 0 is a RangeError where it is written", () => {
     const create = () =>
-      Laned.tap(wrong({ init: () => () => true, oneAtATime: "yes" }));
-    expect(create).toThrow(TypeError);
+      Laned.tap(wrong({ init: () => () => true, maxConcurrent: 0 }));
+    expect(create).toThrow(RangeError);
     expect(create).toThrow(
-      'tap(callback): callback.oneAtATime must be a boolean, but got "yes"',
+      "tap(callback): callback.maxConcurrent must be an integer from 1 to 50, but got 0",
+    );
+  });
+
+  test("a maxConcurrent of 51, one more than a pipeline's concurrent can be, is a RangeError where it is written", () => {
+    const create = () =>
+      Laned.map(wrong({ init: () => () => true, maxConcurrent: 51 }));
+    expect(create).toThrow(RangeError);
+    expect(create).toThrow(
+      "map(mapper): mapper.maxConcurrent must be an integer from 1 to 50, but got 51",
+    );
+  });
+
+  test("a maxConcurrent that is a fraction is a RangeError where it is written", () => {
+    const create = () =>
+      Laned.mapPairwise(wrong({ init: () => () => true, maxConcurrent: 1.5 }));
+    expect(create).toThrow(RangeError);
+    expect(create).toThrow(
+      "mapPairwise(mapper): mapper.maxConcurrent must be an integer from 1 to 50, but got 1.5",
+    );
+  });
+
+  test("a maxConcurrent that is a string is a RangeError where it is written", () => {
+    const create = () =>
+      Laned.filter(wrong({ init: () => () => true, maxConcurrent: "2" }));
+    expect(create).toThrow(RangeError);
+    expect(create).toThrow(
+      'filter(predicate): predicate.maxConcurrent must be an integer from 1 to 50, but got "2"',
+    );
+  });
+
+  test("takeWhile, which has one copy anyway, refuses a wrong maxConcurrent too", () => {
+    const create = () =>
+      Laned.takeWhile(wrong({ init: () => () => true, maxConcurrent: 0 }));
+    expect(create).toThrow(RangeError);
+    expect(create).toThrow(
+      "takeWhile(predicate): predicate.maxConcurrent must be an integer from 1 to 50, but got 0",
     );
   });
 
