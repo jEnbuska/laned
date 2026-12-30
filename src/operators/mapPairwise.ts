@@ -10,9 +10,12 @@ import type { ICreateOperator } from "../protocol.ts";
  * of n items gives n - 1, and one of fewer than two gives nothing. A
  * `Promise` the mapper returns is awaited.
  *
- * @param mapper Called with the item before and the item itself.
+ * @param mapper Called with the item before and the item itself. Or a
+ *   definition, `{ init, oneAtATime? }`, whose `init` returns that function
+ *   for each `Laned(…)`: see `IStatefulCallback`.
  * @returns An operator for `Laned(source, …operators)`.
- * @throws {TypeError} When `mapper` isn't a function.
+ * @throws {TypeError} When `mapper` is neither a function nor such a
+ *   definition.
  * @example
  * ```ts
  * await Laned(

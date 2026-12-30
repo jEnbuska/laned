@@ -1595,6 +1595,70 @@ Measured over `Laned([1, 2, 3, 4, 5, 6], Laned.map(double))`:
 - **What it contradicts:** native parity. `Iterator.from(…)` and its helpers, and an async generator, give nothing the second time, without an error; compared on 2026-12-24 in five cases (a second `forEach`, `toArray()`, `reduce`, `some` and `next()` after the end), which the pipeline matched until now. `next()` and `return()` still match. It changes two tests: "a callback that throws, over a sync source", whose second `toArray()` expected `[]`, and "a pipeline adds one listener, and removes it when it ends", which read two items by hand and the rest with `toArray()`.
 - **The tests:** "a pipeline is read once" in `tests/runner.test.ts`.
 
+### 48. An operator's callback can be a definition, `{ init, oneAtATime? }`
+
+Decided 2026-12-30, in this repository ([#22](https://github.com/jEnbuska/laned/issues/22)). A callback that remembers something keeps it in the function, so an operator kept in a variable shared that memory between its pipelines: `[1, 3, 6]`, then `[7, 9, 12]`. The maintainer, 2026-12-29: "I would like to be able to support custom callbacks with state: Instead of passing just a callback I would like to be able to have a stateful callback's definitions", and on what it is for: "My idea was to be able to define stateful mappers for scan and filtrers for distinct distinctBy".
+
+The shape is the maintainer's sketch of `map`: the definition is read in the operator's outer function, and its `init` is called in `init<Name>`, which runs once for each `Laned(…)` (decision 39).
+
+```ts
+// src/operators/statefulCallback.ts
+export type IStatefulCallback<Cb extends (...args: any[]) => any> = {
+  init: () => Cb;
+  oneAtATime?: boolean;
+};
+```
+
+```ts
+// src/operators/map.ts
+const { init, maxConcurrent } = getCallbackArgs("map", "mapper", mapper); // a wrong one throws here, where it is written
+return function initMap() {
+  const callback = init(); // once for each Laned(…)
+  let index = 0;
+  return { maxConcurrent, run: async function* runMap() { … } };
+};
+```
+
+```ts
+const runningTotal = Laned.map({
+  init: () => {
+    let sum = 0;
+    return (n: number) => (sum += n);
+  },
+});
+await Laned([1, 2, 3], runningTotal).toArray(); // [1, 3, 6]
+await Laned([1, 2, 3], runningTotal).toArray(); // [1, 3, 6]
+```
+
+What the maintainer decided on the way, 2026-12-30:
+
+- **There is no `stateful()` function**, which the first sketch had: "Drop stateful()". A plain object already works, and a helper returns one.
+- **The type is `IStatefulCallback`**: "I like IStatefulCallback", after `InitCallback` in the sketch and `ICreateCallback`, which the session offered as the counterpart of `ICreateOperator`.
+- **A flag, not a number**: "instead of passing maxConcurrent maybe we want to actually just be able to pass the flag for telling if that can be run in concurrent or maxConcurrent needs to be always 1". The sketch had `maxConcurrent?: number`, as an operator has. The flag is `oneAtATime`, the session's name for it, and `true` makes the operator say `maxConcurrent: 1`.
+- **The same for an operator is a ticket of its own**, which goes first: "That is probably true for the ICreateOperator type too", and "Let's do that ticket first". Until it is built, `ICreateOperator` keeps the `maxConcurrent` of decision 38.
+
+Measured, with `{ concurrent: 3 }` in "many-per-step", over `[1, 2, 3, 4]`, with a mapper that reads its sum, waits 20 ms and writes it. A row is a call of the callback; which copy of `map` made it was not measured, so the rows have no letters:
+
+```text
+without oneAtATime: [1, 2, 3, 5]      with oneAtATime: true: [1, 3, 6, 10]
+  0 ms: 1 reads 0                        0 ms: 1 reads 0
+  0 ms: 2 reads 0                       20 ms: 1 writes 1
+  0 ms: 3 reads 0                       20 ms: 2 reads 1
+ 20 ms: 1 writes 1                      40 ms: 2 writes 3
+ 20 ms: 4 reads 1                       40 ms: 3 reads 3
+ 20 ms: 2 writes 2                      60 ms: 3 writes 6
+ 20 ms: 3 writes 3                      60 ms: 4 reads 6
+ 40 ms: 4 writes 5                      80 ms: 4 writes 10
+```
+
+- **The copies of an operator share one callback**, since `init` is called once for each `Laned(…)` and not once for each copy. So what holds for an operator's own state holds for a callback's: change it in one go, never across an `await`, or say `oneAtATime: true`.
+- **`oneAtATime` limits that operator only**: a `map` before it in the same pipeline keeps its three calls at once.
+- **`takeWhile` and `batch` have one copy anyway** (decision 21), whatever the definition says.
+- **A definition has a signature of its own in each operator, before the plain callback's.** Measured with TypeScript 7.1.2: one signature with both in a union infers a generic function passed by name, `map(later)`, as `unknown`; with the plain callback's signature first, a helper written inline, `map(scan((sum, n) => sum + n, 0))`, has `n` as `unknown`. With the definition's first, both are inferred, and a definition whose callback is a type guard narrows in `filter` and `takeWhile`.
+- **Only the operators take one so far**, not the resolvers: a pipeline is resolved once, so a resolver's callback is made once anyway. This is what the session built, and the maintainer hasn't decided it.
+- **What it contradicts:** nothing in the runner. The protocol has no new message or field, and nothing in `src/pipeline` or `src/runners` knows of a definition. It adds a second word, `oneAtATime`, beside decision 38's `maxConcurrent`, until the operator's own ticket is done.
+- **The tests:** `tests/statefulCallback.test.ts`, and "a callback with state" in `tests/types.test.ts`.
+
 ## Open
 
 - **Done by decisions 34, 36 and 39.** From decision 21: `createOnePerStepRunner` and `createUnorderedRunner` (`startOnePerStep` and `startUnordered` then) haven't got `give()` or the rule that a copy that is done ends its step, so in "one-per-step" and "unordered" the runners still end while the reader holds an item. An `init` that throws now does so at the first read, and the source stays open then: no operator of the library throws there any more.

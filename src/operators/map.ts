@@ -13,9 +13,12 @@ import type { ICreateOperator } from "../protocol.ts";
  * `concurrent`. If it rejects, or the mapper throws, the pipeline rejects
  * with that error.
  *
- * @param mapper Called with each item and its index, which counts from 0.
+ * @param mapper Called with each item and its index, which counts from 0. Or a
+ *   definition, `{ init, oneAtATime? }`, whose `init` returns that function
+ *   for each `Laned(…)`: see `IStatefulCallback`.
  * @returns An operator for `Laned(source, …operators)`.
- * @throws {TypeError} When `mapper` isn't a function.
+ * @throws {TypeError} When `mapper` is neither a function nor such a
+ *   definition.
  * @example
  * ```ts
  * await Laned([1, 2, 3], Laned.map((n) => n * 2)).toArray();

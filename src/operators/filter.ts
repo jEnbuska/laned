@@ -12,9 +12,13 @@ import type { ICreateOperator } from "../protocol.ts";
  * A `Promise` the predicate returns is awaited, and what it resolves to is
  * the answer. A type guard narrows the type of the items that go on.
  *
- * @param predicate Called with each item and its index, which counts from 0.
+ * @param predicate Called with each item and its index, which counts from
+ *   0. Or a
+ *   definition, `{ init, oneAtATime? }`, whose `init` returns that function
+ *   for each `Laned(…)`: see `IStatefulCallback`.
  * @returns An operator for `Laned(source, …operators)`.
- * @throws {TypeError} When `predicate` isn't a function.
+ * @throws {TypeError} When `predicate` is neither a function nor such a
+ *   definition.
  * @example
  * ```ts
  * await Laned([1, 2, 3, 4], Laned.filter((n) => n % 2 === 0)).toArray();

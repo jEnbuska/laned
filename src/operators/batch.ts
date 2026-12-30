@@ -18,9 +18,12 @@ import { isNonEmptyArray } from "../utils/array.ts";
  * to it in `"unordered"`.
  *
  * @param predicate Called with the group so far, the next item and that
- *   item's index, which counts from 0. It isn't called for the first item.
+ *   item's index, which counts from 0. It isn't called for the first item. Or a
+ *   definition, `{ init, oneAtATime? }`, whose `init` returns that function
+ *   for each `Laned(…)`: see `IStatefulCallback`.
  * @returns An operator for `Laned(source, …operators)`.
- * @throws {TypeError} When `predicate` isn't a function.
+ * @throws {TypeError} When `predicate` is neither a function nor such a
+ *   definition.
  * @example
  * ```ts
  * await Laned([1, 2, 3], Laned.batch((group) => group.length < 2)).toArray();

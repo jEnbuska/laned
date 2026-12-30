@@ -8,6 +8,43 @@
 import { assertIsCallback } from "./utils.ts";
 import { describe } from "../utils/error.ts";
 
+/**
+ * A callback with state, for an operator that takes a callback: `map`,
+ * `filter`, `tap`, `flatMap`, `mapPairwise`, `takeWhile` and `batch` take
+ * one in place of the function.
+ *
+ * - `init`: returns the callback. Each `Laned(…)` calls it once, when it is
+ *   called, so what the callback remembers starts from the beginning in
+ *   every pipeline, also when its operator is kept in a variable. What it
+ *   throws is thrown by `Laned(…)`.
+ * - `oneAtATime`: `true` has the operator call the callback for one item at
+ *   a time, whatever the pipeline's `concurrent` is. Without it, the calls
+ *   of a pipeline with a `concurrent` above 1 run several at once and share
+ *   what `init` declared: change that in one go, never across an `await`.
+ *
+ * @example
+ * ```ts
+ * // A mapper that gives what `reducer` has made of the items so far.
+ * function scan<T, TAcc>(
+ *   reducer: (acc: TAcc, item: T) => TAcc,
+ *   initial: TAcc,
+ * ): IStatefulCallback<(item: T) => TAcc> {
+ *   return {
+ *     oneAtATime: true,
+ *     init: () => {
+ *       let acc = initial; // once for each `Laned(…)`
+ *       return (item) => (acc = reducer(acc, item));
+ *     },
+ *   };
+ * }
+ *
+ * const runningTotal = Laned.map(scan((sum: number, n: number) => sum + n, 0));
+ * await Laned([1, 2, 3], runningTotal).toArray();
+ * // => [1, 3, 6]
+ * await Laned([1, 2, 3], runningTotal).toArray();
+ * // => [1, 3, 6]
+ * ```
+ */
 export type IStatefulCallback<Cb extends (...args: any[]) => any> = {
   init: () => Cb; // Cb as it is: through Parameters and ReturnType nothing is inferred
   oneAtATime?: boolean;

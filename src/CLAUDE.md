@@ -4,7 +4,7 @@ Rules for `src/`, on top of the root [CLAUDE.md](../CLAUDE.md).
 
 ## Public API
 
-- The public API is exactly what [`index.ts`](index.ts) exports: the `Laned` function, with the operators as its properties, and the `ILaned` (the function's own type), `ILanedPipeline` (what it returns), `ICreateOperator`, `ILanedOperator`, `ILanedResult`, `ILanedSource`, `ILanedOptions`, `ILanedConcurrent` and `ILanedOrder` types. Anything else in `src/` is internal and may change freely.
+- The public API is exactly what [`index.ts`](index.ts) exports: the `Laned` function, with the operators as its properties, and the `ILaned` (the function's own type), `ILanedPipeline` (what it returns), `ICreateOperator`, `ILanedOperator`, `ILanedResult`, `ILanedSource`, `ILanedOptions`, `ILanedConcurrent`, `ILanedOrder` and `IStatefulCallback` types. Anything else in `src/` is internal and may change freely.
 - A change to the public API's behaviour or types is a breaking change unless it only adds something or fixes a behaviour that contradicts the docs. Breaking changes need the user's OK. The version number is the user's, in the release PR.
 
 ## How a pipeline runs
@@ -27,7 +27,7 @@ Take `Laned([1, 2, 3], Laned.map(double), Laned.take(2), { concurrent: 2 }).toAr
 - `protocol.ts`: what an operator is, and the two messages its generator yields.
 - `pipeline/`: starting a pipeline, the loop, the jobs, closing, errors and aborts. Its rules are in [`pipeline/CLAUDE.md`](pipeline/CLAUDE.md).
 - `runners/`: one runner for each order, and the one for a count of 1. Its rules are in [`runners/CLAUDE.md`](runners/CLAUDE.md).
-- `operators/`: one file per operator, and `compose`. Writing one is in [`operators/CLAUDE.md`](operators/CLAUDE.md).
+- `operators/`: one file per operator, `compose`, and what an operator's callback may be (`statefulCallback.ts`). Writing one is in [`operators/CLAUDE.md`](operators/CLAUDE.md).
 - `resolvers/`: the resolvers, grouped by what they do. Writing one is in [`resolvers/CLAUDE.md`](resolvers/CLAUDE.md).
 - `utils/`: what more than one folder uses, and nothing of the pipeline's own: arrays that aren't empty (`array.ts`), error messages and `ignoreError` (`error.ts`), and telling, opening and closing an iterator (`iterable.ts`).
 

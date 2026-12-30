@@ -15,9 +15,13 @@ import type { ICreateOperator } from "../protocol.ts";
  * in `"many-per-step"` and `"one-per-step"`, and in the order the items get
  * to it in `"unordered"`.
  *
- * @param predicate Called with each item and its index, which counts from 0.
+ * @param predicate Called with each item and its index, which counts from
+ *   0. Or a
+ *   definition, `{ init, oneAtATime? }`, whose `init` returns that function
+ *   for each `Laned(…)`: see `IStatefulCallback`.
  * @returns An operator for `Laned(source, …operators)`.
- * @throws {TypeError} When `predicate` isn't a function.
+ * @throws {TypeError} When `predicate` is neither a function nor such a
+ *   definition.
  * @example
  * ```ts
  * await Laned([1, 2, 5, 1], Laned.takeWhile((n) => n < 3)).toArray();

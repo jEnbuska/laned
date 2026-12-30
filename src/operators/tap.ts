@@ -12,9 +12,13 @@ import type { ICreateOperator } from "../protocol.ts";
  * A `Promise` the callback returns is awaited before the item goes on, so
  * its rejection fails the pipeline. What it resolves to is ignored.
  *
- * @param callback Called with each item and its index, which counts from 0.
+ * @param callback Called with each item and its index, which counts from
+ *   0. Or a
+ *   definition, `{ init, oneAtATime? }`, whose `init` returns that function
+ *   for each `Laned(…)`: see `IStatefulCallback`.
  * @returns An operator for `Laned(source, …operators)`.
- * @throws {TypeError} When `callback` isn't a function.
+ * @throws {TypeError} When `callback` is neither a function nor such a
+ *   definition.
  * @example
  * ```ts
  * await Laned(

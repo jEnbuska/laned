@@ -60,9 +60,12 @@ function toAsyncIterable<T>(value: IFlatMapResult<T>): AsyncIterable<T> {
  * It reads what the mapper returned one item at a time, so an operator after
  * it that stops early, such as `take`, leaves the rest unread and closes it.
  *
- * @param mapper Called with each item and its index, which counts from 0.
+ * @param mapper Called with each item and its index, which counts from 0. Or a
+ *   definition, `{ init, oneAtATime? }`, whose `init` returns that function
+ *   for each `Laned(…)`: see `IStatefulCallback`.
  * @returns An operator for `Laned(source, …operators)`.
- * @throws {TypeError} When `mapper` isn't a function.
+ * @throws {TypeError} When `mapper` is neither a function nor such a
+ *   definition.
  * @example
  * ```ts
  * await Laned([1, 2], Laned.flatMap((n) => [n, n * 10])).toArray();
