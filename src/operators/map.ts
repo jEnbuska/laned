@@ -1,5 +1,6 @@
-import { assertIsCallback } from "./utils.ts";
+import { assertIsCallback, getCallbackArgs } from "./utils.ts";
 import type { ICreateOperator } from "../protocol.ts";
+import type { InitCallback, LanedCallback } from "../types.ts";
 
 /**
  * Gives what `mapper` returns for each item.
@@ -24,16 +25,25 @@ import type { ICreateOperator } from "../protocol.ts";
  * ```
  */
 export function map<TIn, TOut>(
-  mapper: (next: TIn, index: number) => TOut,
+  mapper: InitCallback<(next: TIn, index: number) => TOut>, // first, or a helper written inline, as in map(scan((sum, n) => sum + n, 0)), gets no types from the source
+): ICreateOperator<TIn, Awaited<TOut>>;
+export function map<TIn, TOut>(
+  mapper: (next: TIn, index: number) => TOut, // a signature of its own: in a union with InitCallback a generic function, as in map(later), is inferred as unknown
+): ICreateOperator<TIn, Awaited<TOut>>;
+export function map<TIn, TOut>(
+  mapper: LanedCallback<(next: TIn, index: number) => TOut>,
 ): ICreateOperator<TIn, Awaited<TOut>> {
-  assertIsCallback("map", "mapper", mapper);
+  const { init, maxConcurrent } = getCallbackArgs("map", "mapper", mapper);
   return function initMap() {
+    const callback = init();
+    assertIsCallback("map", "mapper", callback);
     let index = 0;
     return {
+      maxConcurrent,
       run: async function* runMap() {
         while (true) {
           const next = yield { type: "READ" };
-          yield { type: "WRITE", data: await mapper(next, index++) };
+          yield { type: "WRITE", data: await callback(next, index++) };
         }
       },
     };

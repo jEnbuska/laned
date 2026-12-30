@@ -1,5 +1,6 @@
-import { assertIsCallback } from "./utils.ts";
+import { assertIsCallback, getCallbackArgs } from "./utils.ts";
 import type { ICreateOperator } from "../protocol.ts";
+import type { InitCallback, LanedCallback } from "../types.ts";
 
 /**
  * Gives the items `predicate` returns a truthy value for, and drops the
@@ -25,22 +26,35 @@ import type { ICreateOperator } from "../protocol.ts";
  * ```
  */
 export function filter<T, TOut extends T>(
+  predicate: InitCallback<(next: T, index: number) => next is TOut>,
+): ICreateOperator<T, TOut>;
+export function filter<T>(
+  predicate: InitCallback<(next: T, index: number) => unknown>,
+): ICreateOperator<T>;
+export function filter<T, TOut extends T>(
   predicate: (next: T, index: number) => next is TOut,
 ): ICreateOperator<T, TOut>;
 export function filter<T>(
   predicate: (next: T, index: number) => unknown,
 ): ICreateOperator<T>;
 export function filter<T>(
-  predicate: (next: T, index: number) => unknown,
+  predicate: LanedCallback<(next: T, index: number) => unknown>,
 ): ICreateOperator<T> {
-  assertIsCallback("filter", "predicate", predicate);
+  const { init, maxConcurrent } = getCallbackArgs(
+    "filter",
+    "predicate",
+    predicate,
+  );
   return function initFilter() {
+    const callback = init();
+    assertIsCallback("filter", "predicate", callback);
     let index = 0;
     return {
+      maxConcurrent,
       run: async function* runFilter() {
         while (true) {
           const data = yield { type: "READ" };
-          if (await predicate(data, index++)) {
+          if (await callback(data, index++)) {
             yield { type: "WRITE", data };
           }
         }
