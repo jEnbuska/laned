@@ -4,7 +4,7 @@ A TypeScript library for lazy async pipelines, over sync and async sources alike
 
 [![CI](https://img.shields.io/github/actions/workflow/status/jEnbuska/laned/ci.yml?branch=dev&label=CI)](https://github.com/jEnbuska/laned/actions)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9+-blue.svg)](https://www.typescriptlang.org/)
-[![Node](https://img.shields.io/badge/Node.js-22+-green.svg)](https://nodejs.org/)
+[![Node](https://img.shields.io/badge/Node.js-22.12+-green.svg)](https://nodejs.org/)
 [![npm](https://img.shields.io/badge/npm-%40jenbuska%2Flaned-red.svg)](https://www.npmjs.com/package/@jenbuska/laned)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](https://www.npmjs.com/package/@jenbuska/laned?activeTab=dependencies)
 
@@ -35,7 +35,21 @@ await Laned(
 
 ## Compatibility
 
-**Node.js:** 22 or newer. CI tests the library on Node.js 22, 24 and 26.
+**Node.js:** 22.12 or newer. CI tests the library on Node.js 22, 24 and 26.
+
+**`import` and `require`:** the package is one ES module build, and both load it:
+
+```js
+// in an ES module
+import { Laned } from "@jenbuska/laned";
+
+// in a CommonJS file
+const { Laned } = require("@jenbuska/laned");
+```
+
+Node.js 22.12 is the first version that can `require` an ES module without a flag ([its documentation](https://nodejs.org/docs/latest-v22.x/api/modules.html#loading-ecmascript-modules-using-require)), which is why it is the oldest one supported.
+
+A CommonJS TypeScript file needs `module` set to `node20`, `nodenext` or `commonjs`. With `node16` or `node18`, TypeScript refuses the import with error TS1479, although the code runs. `nodenext` accepts it from TypeScript 5.8 on ([its release notes](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-8.html#support-for-require-of-ecmascript-modules-in---module-nodenext)).
 
 **Browsers:** Chrome 122, Firefox 131 and Safari 18.4 or newer, the first versions with the native `Iterator` object, which the library uses. Edge is Chromium-based, so Edge 122 or newer works too. The published bundle is ES2022 syntax with no runtime dependencies, so it needs no extra configuration.
 

@@ -9,7 +9,7 @@ Laned has two long-lived branches:
 
 ## Setting up
 
-You need Node.js 24 (the version in [`.nvmrc`](.nvmrc)) and pnpm, in the version pinned in `packageManager` in [`package.json`](package.json). With [Corepack](https://nodejs.org/api/corepack.html), `corepack enable` picks it up. The library itself supports Node.js 22 and newer (`engines` in `package.json`), and CI runs the tests and the Node example on Node 22, 24 and 26.
+You need Node.js and pnpm. Node.js 24 is the version in [`.nvmrc`](.nvmrc), which CI lints and builds with, and any Node.js from 22.18 on works too: the build's config and the scripts are TypeScript files that Node.js runs as they are, which it does without a flag from 22.18 on ([its documentation](https://nodejs.org/docs/latest-v22.x/api/typescript.html)). pnpm is the version pinned in `packageManager` in [`package.json`](package.json). With [Corepack](https://nodejs.org/api/corepack.html), `corepack enable` picks it up. The library itself supports Node.js 22.12 and newer (`engines` in `package.json`), and CI runs the tests and the Node example on Node 22, 24 and 26.
 
 ```bash
 pnpm install --frozen-lockfile
