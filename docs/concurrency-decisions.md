@@ -1595,7 +1595,7 @@ Measured over `Laned([1, 2, 3, 4, 5, 6], Laned.map(double))`:
 - **What it contradicts:** native parity. `Iterator.from(…)` and its helpers, and an async generator, give nothing the second time, without an error; compared on 2026-12-24 in five cases (a second `forEach`, `toArray()`, `reduce`, `some` and `next()` after the end), which the pipeline matched until now. `next()` and `return()` still match. It changes two tests: "a callback that throws, over a sync source", whose second `toArray()` expected `[]`, and "a pipeline adds one listener, and removes it when it ends", which read two items by hand and the rest with `toArray()`.
 - **The tests:** "a pipeline is read once" in `tests/runner.test.ts`.
 
-### 48. An operator's callback can be a definition, `{ init, oneAtATime? }`
+### 48. An operator's callback can be a definition, `{ init, maxConcurrent? }`
 
 Decided 2026-12-30, in this repository ([#22](https://github.com/jEnbuska/laned/issues/22)). A callback that remembers something keeps it in the function, so an operator kept in a variable shared that memory between its pipelines: `[1, 3, 6]`, then `[7, 9, 12]`. The maintainer, 2026-12-29: "I would like to be able to support custom callbacks with state: Instead of passing just a callback I would like to be able to have a stateful callback's definitions", and on what it is for: "My idea was to be able to define stateful mappers for scan and filtrers for distinct distinctBy".
 
@@ -1605,7 +1605,7 @@ The shape is the maintainer's sketch of `map`: the definition is read in the ope
 // src/operators/statefulCallback.ts
 export type IStatefulCallback<Cb extends (...args: any[]) => any> = {
   init: () => Cb;
-  oneAtATime?: boolean;
+  maxConcurrent?: number;
 };
 ```
 
@@ -1634,13 +1634,12 @@ What the maintainer decided on the way, 2026-12-30:
 
 - **There is no `stateful()` function**, which the first sketch had: "Drop stateful()". A plain object already works, and a helper returns one.
 - **The type is `IStatefulCallback`**: "I like IStatefulCallback", after `InitCallback` in the sketch and `ICreateCallback`, which the session offered as the counterpart of `ICreateOperator`.
-- **A flag, not a number**: "instead of passing maxConcurrent maybe we want to actually just be able to pass the flag for telling if that can be run in concurrent or maxConcurrent needs to be always 1". The sketch had `maxConcurrent?: number`, as an operator has. The flag is `oneAtATime`, the session's name for it, and `true` makes the operator say `maxConcurrent: 1`.
-- **The same for an operator is a ticket of its own**, which goes first: "That is probably true for the ICreateOperator type too", and "Let's do that ticket first". Until it is built, `ICreateOperator` keeps the `maxConcurrent` of decision 38.
+- **`maxConcurrent` stays a number**, as the sketch had it and as an operator has (decision 38). A flag was tried on the way: "instead of passing maxConcurrent maybe we want to actually just be able to pass the flag for telling if that can be run in concurrent or maxConcurrent needs to be always 1", built as `oneAtATime: true`, with the same change to `ICreateOperator` planned as a ticket of its own. Then: "Though I wonder is it a bad idea to change it maxConcurrent to oneAtAtime since this disables one form of throttling", and "Keep the number". A number lets one step run narrower than the pipeline, which a flag can't say, so `ICreateOperator` is not touched.
 
 Measured, with `{ concurrent: 3 }` in "many-per-step", over `[1, 2, 3, 4]`, with a mapper that reads its sum, waits 20 ms and writes it. A row is a call of the callback; which copy of `map` made it was not measured, so the rows have no letters:
 
 ```text
-without oneAtATime: [1, 2, 3, 5]      with oneAtATime: true: [1, 3, 6, 10]
+without maxConcurrent: [1, 2, 3, 5]   with maxConcurrent: 1: [1, 3, 6, 10]
   0 ms: 1 reads 0                        0 ms: 1 reads 0
   0 ms: 2 reads 0                       20 ms: 1 writes 1
   0 ms: 3 reads 0                       20 ms: 2 reads 1
@@ -1651,12 +1650,35 @@ without oneAtATime: [1, 2, 3, 5]      with oneAtATime: true: [1, 3, 6, 10]
  40 ms: 4 writes 5                      80 ms: 4 writes 10
 ```
 
-- **The copies of an operator share one callback**, since `init` is called once for each `Laned(…)` and not once for each copy. So what holds for an operator's own state holds for a callback's: change it in one go, never across an `await`, or say `oneAtATime: true`.
-- **`oneAtATime` limits that operator only**: a `map` before it in the same pipeline keeps its three calls at once.
+A limit between 1 and the pipeline's count, which nothing showed before: eight users, loaded four at a time and saved two at a time, each call taking 20 ms.
+
+```ts
+await Laned(
+  [1, 2, 3, 4, 5, 6, 7, 8],
+  Laned.map(loadUser),
+  Laned.map({ init: () => saveUser, maxConcurrent: 2 }),
+  { concurrent: 4 },
+).toArray(); // [1, 2, 3, 4, 5, 6, 7, 8]
+```
+
+Measured, in "many-per-step". The most calls at once were 4 loads and 2 saves there and in "unordered", and 1 and 1 in "one-per-step":
+
+```text
+  0 ms: load 1, 2, 3 and 4 start
+ 20 ms: save 1 and 2 start, load 5 and 6 start   <- users 3 and 4 wait for a save, and hold their two loads
+ 40 ms: save 3 and 4 start, load 7 and 8 start
+ 60 ms: save 5 and 6 start
+ 80 ms: save 7 and 8 start
+```
+
+- **The copies of an operator share one callback**, since `init` is called once for each `Laned(…)` and not once for each copy. So what holds for an operator's own state holds for a callback's: change it in one go, never across an `await`, or say `maxConcurrent: 1`.
+- **It limits that operator only**: the `map` before it keeps its four calls at once. It holds them back all the same once it is full, as the timeline shows: a step that can't give its items on doesn't take new ones.
+- **A limit above the pipeline's `concurrent` changes nothing**: the smaller of the two is used (`countCopies` in `src/pipeline/lanes.ts`).
+- **It is checked in the operator's outer function**, so a wrong one is a `RangeError` where it is written, with the range of decision 38: `map(mapper): mapper.maxConcurrent must be an integer from 1 to 50, but got 0`.
 - **`takeWhile` and `batch` have one copy anyway** (decision 21), whatever the definition says.
-- **A definition has a signature of its own in each operator, before the plain callback's.** Measured with TypeScript 7.1.2: one signature with both in a union infers a generic function passed by name, `map(later)`, as `unknown`; with the plain callback's signature first, a helper written inline, `map(scan((sum, n) => sum + n, 0))`, has `n` as `unknown`. With the definition's first, both are inferred, and a definition whose callback is a type guard narrows in `filter` and `takeWhile`.
+- **A definition has a signature of its own in each operator, before the plain callback's**, so that nothing a user wrote without types needs them now (the maintainer, 2026-12-30: "what ever we do regarding making the callback types looser and serve more cases we need to make sure that the type inference works nice as previously so we dont cause issues that the user has to be defining the generic typings"). Measured with TypeScript 7.1.2: one signature with both in a union infers a generic function passed by name, `map(later)`, as `unknown`; with the plain callback's signature first, a helper written inline, `map(scan((sum, n) => sum + n, 0))`, has `n` as `unknown`. With the definition's first, both are inferred, and a definition whose callback is a type guard narrows in `filter` and `takeWhile`.
 - **Only the operators take one so far**, not the resolvers: a pipeline is resolved once, so a resolver's callback is made once anyway. This is what the session built, and the maintainer hasn't decided it.
-- **What it contradicts:** nothing in the runner. The protocol has no new message or field, and nothing in `src/pipeline` or `src/runners` knows of a definition. It adds a second word, `oneAtATime`, beside decision 38's `maxConcurrent`, until the operator's own ticket is done.
+- **What it contradicts:** nothing. The protocol has no new message or field, and nothing in `src/pipeline` or `src/runners` knows of a definition. `src/operators` reads `asConcurrentCount` from `src/pipeline/options.ts` for the range.
 - **The tests:** `tests/statefulCallback.test.ts`, and "a callback with state" in `tests/types.test.ts`.
 
 ## Open
