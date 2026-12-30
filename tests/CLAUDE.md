@@ -6,6 +6,7 @@ Rules for `tests/`, on top of the root [CLAUDE.md](../CLAUDE.md). Every test goe
 
 - [`operators.test.ts`](operators.test.ts): what each operator gives, and what its arguments throw.
 - [`resolvers.test.ts`](resolvers.test.ts): what each resolver returns, and that one that has its answer closes the source.
+- [`statefulCallback.test.ts`](statefulCallback.test.ts): an operator's callback given as a definition, `{ init, oneAtATime? }`: that its state starts again for each `Laned(…)`, when `init` is called, how many of its calls run at once, and what a wrong one throws.
 - [`runner.test.ts`](runner.test.ts): what the runner itself decides: its sources, what it reads and closes, that a `Promise` is awaited before the next operator reads it, where errors go, what a caller's own operator can do, and the pipeline as an async iterator.
 - [`compose.test.ts`](compose.test.ts): `Laned.compose(…)`: what it gives, using it again, and in a pipeline with `{ concurrent }` the order, how many items are in flight, what its copies share, reading ahead, when it reads and gives, errors.
 - [`orders.test.ts`](orders.test.ts): the order in `concurrent: [count, order]`: what each order gives, and which items overtake which.

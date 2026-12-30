@@ -5,7 +5,9 @@ import {
   type ILaned,
   type ILanedPipeline,
   type ILanedOperator,
+  type IStatefulCallback,
 } from "../src/index.ts";
+import { later } from "./utils.ts";
 
 // The types of Laned(source, …operators, options?): what each operator's
 // callback gets with no annotation, and what the pipeline and its resolvers
@@ -496,6 +498,157 @@ describe("resolvers", () => {
     expectTypeOf(
       (await numbers().groupBy(parity, ["even"])).even,
     ).toEqualTypeOf<number[]>();
+  });
+});
+
+describe("a callback with state: a definition, { init, oneAtATime? }", () => {
+  function scan<T, TAcc>(
+    reducer: (acc: TAcc, next: T) => TAcc,
+    initial: TAcc,
+  ): IStatefulCallback<(next: T) => TAcc> {
+    return {
+      oneAtATime: true,
+      init: () => {
+        let acc = initial;
+        return (next) => (acc = reducer(acc, next));
+      },
+    };
+  }
+  function distinctBy<T>(
+    selector: (next: T) => unknown,
+  ): IStatefulCallback<(next: T) => boolean> {
+    return {
+      init: () => {
+        const seen = new Set<unknown>();
+        return (next) => seen.size < seen.add(selector(next)).size;
+      },
+    };
+  }
+  const isString = (item: unknown): item is string => typeof item === "string";
+
+  test("written inline, its callback gets the items' type from the source", () => {
+    const result = Laned(
+      [1, 2],
+      Laned.map({
+        init: () => {
+          let sum = 0;
+          return (n, index) => String((sum += n + index));
+        },
+      }),
+    );
+    expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+  });
+
+  test("a helper written inline gets its types from the source too", () => {
+    const totals = Laned([1, 2], Laned.map(scan((sum, n) => sum + n, 0)));
+    expectTypeOf(totals).toEqualTypeOf<ILanedPipeline<number>>();
+    const texts = Laned(
+      [1, 2],
+      Laned.map(scan((text, n) => text + n.toFixed(), "")),
+    );
+    expectTypeOf(texts).toEqualTypeOf<ILanedPipeline<string>>();
+    const users = Laned(
+      [{ id: 1 }],
+      Laned.filter(distinctBy((user) => user.id)),
+    );
+    expectTypeOf(users).toEqualTypeOf<ILanedPipeline<{ id: number }>>();
+  });
+
+  test("a generic function passed by name is still inferred, as before", () => {
+    const result = Laned([1, 2], Laned.map(later));
+    expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
+  });
+
+  test("a callback that returns a Promise<T> gives T", () => {
+    const result = Laned(
+      ["a"],
+      Laned.map({ init: () => async (text) => text.length }),
+    );
+    expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
+  });
+
+  test("a callback that is a type guard narrows, in filter and in takeWhile", () => {
+    const filtered = Laned(
+      [1, "a", null],
+      Laned.filter({
+        init:
+          () =>
+          (item): item is string =>
+            typeof item === "string",
+      }),
+    );
+    expectTypeOf(filtered).toEqualTypeOf<ILanedPipeline<string>>();
+    const byName = Laned(
+      [1, "a", null],
+      Laned.filter({ init: () => isString }),
+    );
+    expectTypeOf(byName).toEqualTypeOf<ILanedPipeline<string>>();
+    const taken = Laned(
+      [1, "a", null],
+      Laned.takeWhile({ init: () => isString }),
+    );
+    expectTypeOf(taken).toEqualTypeOf<ILanedPipeline<string>>();
+  });
+
+  test("the operators that keep the items' type", () => {
+    const result = Laned(
+      ["a", "b"],
+      Laned.filter({ init: () => (text) => text.length > 0 }),
+      Laned.tap({ init: () => (text) => text.toUpperCase() }),
+      Laned.takeWhile({ init: () => async (text) => text.length > 0 }),
+    );
+    expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+  });
+
+  test("the operators that change the items' type", () => {
+    expectTypeOf(
+      Laned([1, 2], Laned.flatMap({ init: () => (n) => [String(n)] })),
+    ).toEqualTypeOf<ILanedPipeline<string>>();
+    expectTypeOf(
+      Laned(
+        [1, 2],
+        Laned.mapPairwise({ init: () => (previous, next) => previous < next }),
+      ),
+    ).toEqualTypeOf<ILanedPipeline<boolean>>();
+    expectTypeOf(
+      Laned(
+        [1, 2],
+        Laned.batch({ init: () => (group, next) => group[0] === next }),
+      ),
+    ).toEqualTypeOf<ILanedPipeline<[number, ...number[]]>>();
+  });
+
+  test("an operator kept in a variable takes its type from the definition's callback", () => {
+    const toText = Laned.map({ init: () => (n: number) => String(n) });
+    expectTypeOf(toText).toEqualTypeOf<ICreateOperator<number, string>>();
+    expectTypeOf(Laned([1], toText)).toEqualTypeOf<ILanedPipeline<string>>();
+  });
+
+  test("in a Laned.compose it gets its types from the pipeline around it", () => {
+    const result = Laned(
+      [1, 2],
+      Laned.compose(
+        Laned.map(scan((sum, n) => sum + n, 0)),
+        Laned.filter({ init: () => (total) => total > 1 }),
+      ),
+    );
+    expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
+  });
+
+  test("a definition that doesn't fit is rejected", () => {
+    expect(() =>
+      Laned(
+        ["a"],
+        // @ts-expect-error the source gives strings
+        Laned.map({ init: () => (n: number) => n + 1 }),
+      ),
+    ).not.toThrow();
+    expect(() =>
+      // @ts-expect-error oneAtATime is a boolean
+      Laned.map({ init: () => (n: number) => n, oneAtATime: "yes" }),
+    ).toThrow(TypeError);
+    // @ts-expect-error init returns the callback, and is not the callback
+    expect(() => Laned.map({ init: (n: number) => n })).not.toThrow();
   });
 });
 
