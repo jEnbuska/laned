@@ -7,6 +7,7 @@ export type {
   ILanedOptions,
   ILanedOrder,
   ILanedSource,
+  IStatefulCallback,
 } from "./types.ts";
 export type {
   ICreateOperator,

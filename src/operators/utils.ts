@@ -1,6 +1,6 @@
 // The checks of what an operator or a resolver is called with.
 import { describe } from "../utils/error.ts";
-import type { InitCallback, LanedCallback } from "../types.ts";
+import type { IStatefulCallback, LanedCallback } from "../types.ts";
 
 /** Throws a `TypeError` that names the method when its callback isn't a function. */
 export function assertIsCallback(
@@ -18,7 +18,7 @@ export function getCallbackArgs<Cb extends (...args: any[]) => any>(
   method: string,
   name: string,
   arg: LanedCallback<Cb>,
-): InitCallback<Cb> {
+): IStatefulCallback<Cb> {
   if (typeof arg === "function") {
     return {
       init: () => arg,

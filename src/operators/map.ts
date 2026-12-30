@@ -1,6 +1,6 @@
 import { assertIsCallback, getCallbackArgs } from "./utils.ts";
 import type { ICreateOperator } from "../protocol.ts";
-import type { InitCallback, LanedCallback } from "../types.ts";
+import type { IStatefulCallback, LanedCallback } from "../types.ts";
 
 /**
  * Gives what `mapper` returns for each item.
@@ -25,10 +25,10 @@ import type { InitCallback, LanedCallback } from "../types.ts";
  * ```
  */
 export function map<TIn, TOut>(
-  mapper: InitCallback<(next: TIn, index: number) => TOut>, // first, or a helper written inline, as in map(scan((sum, n) => sum + n, 0)), gets no types from the source
+  mapper: IStatefulCallback<(next: TIn, index: number) => TOut>, // first, or a helper written inline, as in map(scan((sum, n) => sum + n, 0)), gets no types from the source
 ): ICreateOperator<TIn, Awaited<TOut>>;
 export function map<TIn, TOut>(
-  mapper: (next: TIn, index: number) => TOut, // a signature of its own: in a union with InitCallback a generic function, as in map(later), is inferred as unknown
+  mapper: (next: TIn, index: number) => TOut, // a signature of its own: in a union with IStatefulCallback a generic function, as in map(later), is inferred as unknown
 ): ICreateOperator<TIn, Awaited<TOut>>;
 export function map<TIn, TOut>(
   mapper: LanedCallback<(next: TIn, index: number) => TOut>,

@@ -1,6 +1,6 @@
 import { assertIsCallback, getCallbackArgs } from "./utils.ts";
 import type { ICreateOperator } from "../protocol.ts";
-import type { InitCallback, LanedCallback } from "../types.ts";
+import type { IStatefulCallback, LanedCallback } from "../types.ts";
 
 /**
  * Gives the items `predicate` returns a truthy value for, and drops the
@@ -26,10 +26,10 @@ import type { InitCallback, LanedCallback } from "../types.ts";
  * ```
  */
 export function filter<T, TOut extends T>(
-  predicate: InitCallback<(next: T, index: number) => next is TOut>,
+  predicate: IStatefulCallback<(next: T, index: number) => next is TOut>,
 ): ICreateOperator<T, TOut>;
 export function filter<T>(
-  predicate: InitCallback<(next: T, index: number) => unknown>,
+  predicate: IStatefulCallback<(next: T, index: number) => unknown>,
 ): ICreateOperator<T>;
 export function filter<T, TOut extends T>(
   predicate: (next: T, index: number) => next is TOut,
