@@ -1,6 +1,5 @@
 // The checks of what an operator or a resolver is called with.
 import { describe } from "../utils/error.ts";
-import type { IStatefulCallback, LanedCallback } from "../types.ts";
 
 /** Throws a `TypeError` that names the method when its callback isn't a function. */
 export function assertIsCallback(
@@ -11,36 +10,6 @@ export function assertIsCallback(
   if (typeof callback === "function") return;
   throw new TypeError(
     `${method}(${name}): ${name} must be a function, but got ${describe(callback)}`,
-  );
-}
-
-export function getCallbackArgs<Cb extends (...args: any[]) => any>(
-  method: string,
-  name: string,
-  arg: LanedCallback<Cb>,
-): IStatefulCallback<Cb> {
-  if (typeof arg === "function") {
-    return {
-      init: () => arg,
-      maxConcurrent: undefined,
-    };
-  }
-  if (arg && typeof arg === "object" && "init" in arg) {
-    const { init } = arg;
-    assertIsCallback(method, "init", init);
-    let maxConcurrent: undefined | number;
-    if ("maxConcurrent" in arg) {
-      if (arg.maxConcurrent !== undefined) {
-        maxConcurrent = asCount(method, Number(arg.maxConcurrent));
-      }
-    }
-    return {
-      init,
-      maxConcurrent,
-    };
-  }
-  throw new TypeError(
-    `${method}(${name}): ${name} must be a function, but got ${describe(arg)}`,
   );
 }
 

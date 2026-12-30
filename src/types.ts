@@ -28,15 +28,6 @@ export type ILanedConcurrent =
   | [count: number, order: undefined]
   | [count: number];
 
-export type IStatefulCallback<Cb extends (...args: any[]) => any> = {
-  init: () => Cb; // Cb as it is: through Parameters and ReturnType nothing is inferred
-  maxConcurrent?: number;
-};
-
-export type LanedCallback<Cb extends (...args: any[]) => any> =
-  | Cb
-  | IStatefulCallback<Cb>;
-
 /**
  * The options of a pipeline: the last argument of `Laned(…)`.
  *

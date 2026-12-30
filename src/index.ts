@@ -7,8 +7,8 @@ export type {
   ILanedOptions,
   ILanedOrder,
   ILanedSource,
-  IStatefulCallback,
 } from "./types.ts";
+export type { IStatefulCallback } from "./operators/statefulCallback.ts";
 export type {
   ICreateOperator,
   ILanedResult,

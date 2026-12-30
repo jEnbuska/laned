@@ -1,4 +1,8 @@
-import { assertIsCallback } from "./utils.ts";
+import {
+  getCallbackArgs,
+  type IStatefulCallback,
+  type LanedCallback,
+} from "./statefulCallback.ts";
 import type { ICreateOperator } from "../protocol.ts";
 
 /**
@@ -21,23 +25,34 @@ import type { ICreateOperator } from "../protocol.ts";
  * ```
  */
 export function takeWhile<T, R extends T>(
+  predicate: IStatefulCallback<(next: T, index: number) => next is R>, // a signature of its own, and the first: statefulCallback.ts says why
+): ICreateOperator<T, R>;
+export function takeWhile<T>(
+  predicate: IStatefulCallback<
+    (next: T, index: number) => boolean | Promise<boolean>
+  >,
+): ICreateOperator<T>;
+export function takeWhile<T, R extends T>(
   predicate: (next: T, index: number) => next is R,
 ): ICreateOperator<T, R>;
 export function takeWhile<T>(
   predicate: (next: T, index: number) => boolean | Promise<boolean>,
 ): ICreateOperator<T>;
 export function takeWhile(
-  predicate: (next: any, index: number) => boolean | Promise<boolean>,
+  predicate: LanedCallback<
+    (next: any, index: number) => boolean | Promise<boolean>
+  >,
 ): ICreateOperator<any> {
-  assertIsCallback("takeWhile", "predicate", predicate);
+  const { init } = getCallbackArgs("takeWhile", "predicate", predicate); // its oneAtATime changes nothing: takeWhile has one copy anyway
   return function initTakeWhile() {
+    const callback = init();
     return {
       maxConcurrent: 1, // it stops at the first item to fail, which one copy sees alone: no other copy may get past that item
       run: async function* runTakeWhile() {
         let index = 0; // in the generator: there is one copy of it
         while (true) {
           const data = yield { type: "READ" };
-          if (!(await predicate(data, index++))) return;
+          if (!(await callback(data, index++))) return;
           yield { type: "WRITE", data };
         }
       },

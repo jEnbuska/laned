@@ -1,4 +1,8 @@
-import { assertIsCallback } from "./utils.ts";
+import {
+  getCallbackArgs,
+  type IStatefulCallback,
+  type LanedCallback,
+} from "./statefulCallback.ts";
 import { describe } from "../utils/error.ts";
 import type { ICreateOperator } from "../protocol.ts";
 import {
@@ -72,19 +76,37 @@ function toAsyncIterable<T>(value: IFlatMapResult<T>): AsyncIterable<T> {
  * ```
  */
 export function flatMap<TIn, TOut>(
+  mapper: IStatefulCallback<
+    (
+      next: TIn,
+      index: number,
+    ) => IFlatMapResult<TOut> | PromiseLike<IFlatMapResult<TOut>>
+  >, // a signature of its own, and the first: statefulCallback.ts says why
+): ICreateOperator<TIn, Awaited<TOut>>;
+export function flatMap<TIn, TOut>(
   mapper: (
     next: TIn,
     index: number,
   ) => IFlatMapResult<TOut> | PromiseLike<IFlatMapResult<TOut>>,
+): ICreateOperator<TIn, Awaited<TOut>>;
+export function flatMap<TIn, TOut>(
+  mapper: LanedCallback<
+    (
+      next: TIn,
+      index: number,
+    ) => IFlatMapResult<TOut> | PromiseLike<IFlatMapResult<TOut>>
+  >,
 ): ICreateOperator<TIn, Awaited<TOut>> {
-  assertIsCallback("flatMap", "mapper", mapper);
+  const { init, maxConcurrent } = getCallbackArgs("flatMap", "mapper", mapper);
   return function initFlatMap() {
+    const callback = init();
     let index = 0;
     return {
+      maxConcurrent,
       run: async function* runFlatMap() {
         while (true) {
           const next = yield { type: "READ" };
-          const answer = await mapper(next, index++);
+          const answer = await callback(next, index++);
           for await (const data of toAsyncIterable(answer)) {
             yield { type: "WRITE", data: await data }; // an item can be a Promise: an async iterator made by hand can give one too
           }

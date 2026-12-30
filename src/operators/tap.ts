@@ -1,4 +1,8 @@
-import { assertIsCallback } from "./utils.ts";
+import {
+  getCallbackArgs,
+  type IStatefulCallback,
+  type LanedCallback,
+} from "./statefulCallback.ts";
 import type { ICreateOperator } from "../protocol.ts";
 
 /**
@@ -23,16 +27,24 @@ import type { ICreateOperator } from "../protocol.ts";
  * ```
  */
 export function tap<T>(
+  callback: IStatefulCallback<(next: T, index: number) => unknown>, // a signature of its own, and the first: statefulCallback.ts says why
+): ICreateOperator<T>;
+export function tap<T>(
   callback: (next: T, index: number) => unknown,
+): ICreateOperator<T>;
+export function tap<T>(
+  callback: LanedCallback<(next: T, index: number) => unknown>,
 ): ICreateOperator<T> {
-  assertIsCallback("tap", "callback", callback);
+  const { init, maxConcurrent } = getCallbackArgs("tap", "callback", callback);
   return function initTap() {
+    const call = init();
     let index = 0;
     return {
+      maxConcurrent,
       run: async function* runTap() {
         while (true) {
           const data = yield { type: "READ" };
-          await callback(data, index++);
+          await call(data, index++);
           yield { type: "WRITE", data };
         }
       },

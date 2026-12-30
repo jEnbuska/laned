@@ -1,6 +1,9 @@
-import { assertIsCallback, getCallbackArgs } from "./utils.ts";
+import {
+  getCallbackArgs,
+  type IStatefulCallback,
+  type LanedCallback,
+} from "./statefulCallback.ts";
 import type { ICreateOperator } from "../protocol.ts";
-import type { IStatefulCallback, LanedCallback } from "../types.ts";
 
 /**
  * Gives the items `predicate` returns a truthy value for, and drops the
@@ -26,7 +29,7 @@ import type { IStatefulCallback, LanedCallback } from "../types.ts";
  * ```
  */
 export function filter<T, TOut extends T>(
-  predicate: IStatefulCallback<(next: T, index: number) => next is TOut>,
+  predicate: IStatefulCallback<(next: T, index: number) => next is TOut>, // a signature of its own, and the first: statefulCallback.ts says why
 ): ICreateOperator<T, TOut>;
 export function filter<T>(
   predicate: IStatefulCallback<(next: T, index: number) => unknown>,
@@ -47,7 +50,6 @@ export function filter<T>(
   );
   return function initFilter() {
     const callback = init();
-    assertIsCallback("filter", "predicate", callback);
     let index = 0;
     return {
       maxConcurrent,
