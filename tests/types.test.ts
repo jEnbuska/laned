@@ -715,8 +715,8 @@ describe("compose.of", () => {
 
     test("an operator after it that takes something else, with its callback written inline", () => {
       compose(
+        // @ts-expect-error the operator after it takes numbers: TypeScript reports two operators that don't fit on the earlier one (#35)
         compose.of<string>(),
-        // @ts-expect-error the composable takes strings
         ops.map((n: number) => n * 2),
       );
     });
@@ -728,8 +728,8 @@ describe("compose.of", () => {
 
     test("in the middle of a composable, a type the operator before it doesn't give", () => {
       compose(
+        // @ts-expect-error it gives numbers, and what is after it says strings: TypeScript reports two operators that don't fit on the earlier one (#35)
         ops.map((n: number) => n * 2),
-        // @ts-expect-error the operator before it gives numbers
         compose.of<string>(),
         ops.map((text) => text),
       );
