@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-`laned` is a TypeScript library, to be published to npm as `@jenbuska/laned`, for lazy async pipelines over sync and async sources: `Laned(source, …operators, options?)` runs a source through operators, which are async generators, and always gives a `Promise` of the result. A `Promise` an operator's callback returns is awaited before the next operator gets it, `{ concurrent: n }` has up to `n` items in work at once, `[n, order]` says which of them may overtake which, and `Laned.compose(…operators)` makes one operator of several. See [README.md](README.md) for what it does and [CONTRIBUTING.md](CONTRIBUTING.md) for the branch, PR and release rules and their reasons.
+`laned` is a TypeScript library, to be published to npm as `@jenbuska/laned`, for lazy async pipelines over sync and async sources: `Laned(source, …operators, options?)` runs a source through operators, which are async generators, and always gives a `Promise` of the result. A `Promise` an operator's callback returns is awaited before the next operator gets it, `{ concurrent: n }` has up to `n` items in work at once, `[n, order]` says which of them may overtake which, and `compose(…operators)` makes one operator of several. See [README.md](README.md) for what it does and [CONTRIBUTING.md](CONTRIBUTING.md) for the branch, PR and release rules and their reasons.
 
 ## Where the rules are
 

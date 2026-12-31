@@ -75,7 +75,7 @@ Code must run on the oldest runtimes the library supports: Node.js 22.12 (`engin
 
 ## Docs
 
-The [README](../README.md) is the reference: every operator and resolver has a line in its tables, and the sections before them explain what many share (laziness, awaiting, `Laned.compose`, the `signal` option, errors). The JSDoc on a function summarises it.
+The [README](../README.md) is the reference: every operator and resolver has a line in its tables, and the sections before them explain what many share (laziness, awaiting, `compose`, the `signal` option, errors). The JSDoc on a function summarises it.
 
 - A behaviour change updates the README in the same PR, and the JSDoc too if what it says changes.
 - The JSDoc a user sees in an editor is in four places, and each has an `@example` with its real output: on the operator's own function (`operators/<name>.ts`), on each resolver in `ILanedPipeline` (`types.ts`, not on the function in `resolvers/`), on the first signature of `ILanedCompose` (`overloads.ts`, which an editor shows for every one of them) and on the `Laned` constant (`Laned.ts`). Completion after `ops.` shows the operator's own JSDoc.

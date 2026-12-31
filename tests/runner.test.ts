@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   Laned,
   ops,
+  compose,
   type ICreateOperator,
   type ILanedOperator,
 } from "../src/index.ts";
@@ -3362,7 +3363,7 @@ describe("an operator", () => {
     const tap = () => ops.tap((n: number) => seen.push(n));
     const pipeline = Laned(
       [1], // One copy: each runner of an "unordered" one would write its own 0.
-      Laned.compose(prepend, tap()),
+      compose(prepend, tap()),
       { concurrent: [2, "one-per-step"] },
     );
     expect(seen).toEqual([]);
@@ -3379,7 +3380,7 @@ describe("an operator", () => {
     const message = 'READ or WRITE message, but got "NEXT"';
     await expect(Laned([1], wrong).toArray()).rejects.toThrow(message);
     await expect(
-      Laned([1], Laned.compose(wrong), {
+      Laned([1], compose(wrong), {
         concurrent: [2, "unordered"],
       }).toArray(),
     ).rejects.toThrow(message);
@@ -3405,7 +3406,7 @@ describe("an operator", () => {
     await expect(alone.next()).rejects.toThrow(message);
     expect(log).toEqual({ reads: 1, closed: true });
     await expect(
-      Laned([1], Laned.compose(bare("concurrent")), {
+      Laned([1], compose(bare("concurrent")), {
         concurrent: [2, "unordered"],
       }).toArray(),
     ).rejects.toThrow(message);

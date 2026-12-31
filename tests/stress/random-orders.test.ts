@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   Laned,
   ops,
+  compose,
   type ICreateOperator,
   type ILanedOrder,
 } from "../../src/index.ts";
@@ -14,7 +15,7 @@ import { later } from "../utils.ts";
 
 type IPipe = (source: unknown, ...rest: unknown[]) => AsyncIterable<unknown>;
 const pipe = Laned as unknown as IPipe;
-const compose = Laned.compose as (...rest: unknown[]) => ICreateOperator<any>;
+const untypedCompose = compose as (...rest: unknown[]) => ICreateOperator<any>;
 type IKinds = Record<string, (n: number) => ICreateOperator<any>>;
 
 const sum = (item: unknown): number =>
@@ -87,7 +88,9 @@ const optionOf = ({ concurrent, order }: IOptions) =>
 /** The operators of a pipeline, new ones each time. */
 const build = (nodes: INode[]): ICreateOperator<any>[] =>
   nodes.map((node) =>
-    isBlock(node) ? compose(...build(node.compose)) : kinds[node.kind]!(node.n),
+    isBlock(node)
+      ? untypedCompose(...build(node.compose))
+      : kinds[node.kind]!(node.n),
   );
 /** The same operators with nothing composed. */
 const flatten = (nodes: INode[]): ILeaf[] =>
@@ -212,7 +215,7 @@ function countCalls({ nodes, options }: IPipeline) {
   const buildIn = (inside: INode[]): ICreateOperator<any>[] =>
     inside.map((node) =>
       isBlock(node)
-        ? compose(...buildIn(node.compose))
+        ? untypedCompose(...buildIn(node.compose))
         : (slow[node.kind] ?? kinds[node.kind]!)(node.n),
     );
   return { operators: buildIn(nodes), scopes: [scope] };
@@ -367,7 +370,7 @@ describe("`map`, `flatMap` and `batch` before, in and after a composed operator"
           pipe(
             source,
             ...made(before),
-            compose(...made(inside)),
+            untypedCompose(...made(inside)),
             ...made(after),
             {
               concurrent: [concurrent, "one-per-step"],

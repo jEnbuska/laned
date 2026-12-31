@@ -1,6 +1,7 @@
 export { Laned } from "./Laned.ts";
 export * as ops from "./ops.ts";
-export type { ILaned } from "./Laned.ts";
+export { compose } from "./operators/compose.ts";
+export type { ILaned } from "./overloads.ts";
 
 export type {
   ILanedPipeline,

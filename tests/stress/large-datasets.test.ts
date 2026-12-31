@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { Laned, ops } from "../../src/index.ts";
+import { Laned, ops, compose } from "../../src/index.ts";
 
 // Large inputs through a whole pipeline (`pnpm test:perf`).
 
@@ -32,7 +32,7 @@ describe("large datasets", () => {
   test("fifty thousand items through a concurrent block", async () => {
     const result = await Laned(
       naturals(50_000),
-      Laned.compose(ops.map((n) => Promise.resolve(n))),
+      compose(ops.map((n) => Promise.resolve(n))),
       { concurrent: [10, "unordered"] },
     ).sumBy((n) => n);
     expect(result).toBe((50_000 * 50_001) / 2);

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { Laned, ops, type IStatefulCallback } from "../src/index.ts";
+import { Laned, ops, compose, type IStatefulCallback } from "../src/index.ts";
 import { later, sources, tracked } from "./utils.ts";
 
 // A callback with state: an operator's callback given as a definition,
@@ -172,8 +172,8 @@ describe("the state starts again for each Laned(…)", () => {
     expect(second).toEqual([[1], [2, 3], [4, 5, 6]]);
   });
 
-  test("a Laned.compose kept in a variable starts from the beginning", async () => {
-    const totalsOnce = Laned.compose(
+  test("a compose kept in a variable starts from the beginning", async () => {
+    const totalsOnce = compose(
       ops.map(scan((sum: number, n: number) => sum + n, 0)),
       ops.filter(distinct()),
     );

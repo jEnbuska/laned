@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { Laned, ops } from "../src/index.ts";
+import { Laned, ops, compose } from "../src/index.ts";
 
 // When each call starts in an ordered pipeline, on a clock. A composed
 // operator is its operators written out, so it changes none of the times.
@@ -51,7 +51,7 @@ type IExample = {
   items: number;
   /** Of the pipeline. */
   concurrent: number;
-  /** Whether `fetch` is in a `Laned.compose(…)`. */
+  /** Whether `fetch` is in a `compose(…)`. */
   isComposed?: boolean;
   ties?: ITies;
 };
@@ -79,7 +79,7 @@ async function run({ items, concurrent, isComposed, ties }: IExample) {
   const result = Laned(
     Array.from({ length: items }, (_, index) => index + 1),
     ops.filter(call("check", 20, () => true)),
-    isComposed ? Laned.compose(fetch) : fetch,
+    isComposed ? compose(fetch) : fetch,
     ops.map(call("save", 20, (item) => item)),
     { concurrent },
   ).toArray();
@@ -142,7 +142,7 @@ describe("an ordered pipeline", () => {
     const result = Laned(
       [1, 2, 3, 4, 5, 6],
       ops.filter(counted(40, () => true)),
-      Laned.compose(ops.map(counted(30, (item) => item))),
+      compose(ops.map(counted(30, (item) => item))),
       ops.map(counted(40, (item) => item)),
       { concurrent: 2 },
     ).toArray();

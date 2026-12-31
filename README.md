@@ -154,12 +154,12 @@ await Laned(
 - The predicates of `takeWhile` and `batch` are awaited too. Each is asked about one item at a time, whatever `{ concurrent }` says.
 - The resolvers' callbacks are not awaited either, and one that returns a `Promise` is a type error.
 
-### `Laned.compose(…operators)`
+### `compose(…operators)`
 
 Makes one operator of several, so that you can name a part of a pipeline and use it again:
 
 ```ts
-const shortWords = Laned.compose(
+const shortWords = compose(
   ops.map((word: string) => word.trim()),
   ops.filter((word) => word.length < 5),
 );
@@ -176,7 +176,7 @@ It starts from the beginning in every pipeline, so a `take(3)` in it counts anew
 
 ```ts
 const startingWith = (letter: string) =>
-  Laned.compose(
+  compose(
     ops.filter((word: string) => word.startsWith(letter)),
     ops.map((word) => word.toUpperCase()),
   );

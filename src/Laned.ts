@@ -1,9 +1,5 @@
-import { compose } from "./operators/compose.ts";
-import type { ILanedCompose, ILanedSignatures } from "./overloads.ts";
+import type { ILaned } from "./overloads.ts";
 import { createPipeline } from "./pipeline/createPipeline.ts";
-
-/** The `Laned` function, with `compose` as its property. */
-export type ILaned = ILanedSignatures & { compose: ILanedCompose };
 
 /**
  * `Laned(source, …operators, options?)` runs `source` through the operators
@@ -18,11 +14,13 @@ export type ILaned = ILanedSignatures & { compose: ILanedCompose };
  *   say `concurrent`.
  * - The operators are functions of `ops`, the export beside `Laned`:
  *   `ops.map`, `filter`, `tap`, `take`, `takeWhile`, `drop`, `dropLast`,
- *   `flat`, `flatMap`, `mapPairwise` and `batch`.
+ *   `flat`, `flatMap`, `mapPairwise` and `batch`. `compose`, an export of its
+ *   own, makes one operator of several.
  *
  * @param source An iterable, an iterator or an async iterable. A `Promise`
  *   of one is not a source: `await` it first.
- * @param operators Up to 30 operators, each made by a function of `ops`.
+ * @param operators Up to 30 operators, each made by a function of `ops` or
+ *   by `compose`.
  *   An item goes through them in the order they are written.
  * @param options Always last: `{ concurrent, signal }`.
  * @returns The pipeline: an async iterator with the resolvers as its methods.
@@ -51,6 +49,4 @@ export type ILaned = ILanedSignatures & { compose: ILanedCompose };
  * }
  * ```
  */
-export const Laned: ILaned = Object.assign(createPipeline as ILanedSignatures, {
-  compose: compose as ILanedCompose,
-});
+export const Laned = createPipeline as ILaned;

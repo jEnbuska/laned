@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { Laned, ops, type ILanedOperator } from "../src/index.ts";
+import { Laned, ops, compose, type ILanedOperator } from "../src/index.ts";
 import { inAnyOrder, later, sources, tracked } from "./utils.ts";
 
 // What each operator gives, over a sync and an async source, and what it
@@ -433,7 +433,7 @@ describe("an operator's arguments", () => {
     ["flatMap", ops.flatMap],
     ["mapPairwise", ops.mapPairwise],
     ["batch", ops.batch],
-    ["compose", (operator: any) => Laned.compose(operator, ops.take(1))],
+    ["compose", (operator: any) => compose(operator, ops.take(1))],
   ] as [string, (callback: any) => any][])(
     "%s throws a TypeError at once for a callback that isn't a function",
     (name, create) => {
@@ -455,7 +455,7 @@ describe("an operator's arguments", () => {
   // throws before its first `yield` comes with the first read.
   test.each([
     ["on its own", () => refusing],
-    ["in a block", () => Laned.compose(refusing)],
+    ["in a block", () => compose(refusing)],
   ])(
     "an operator that throws at the start %s rejects the first read, and the source is closed",
     async (_where, create) => {
@@ -473,7 +473,7 @@ describe("an operator's arguments", () => {
     process.on("uncaughtException", onError);
     process.on("unhandledRejection", onError);
     try {
-      const block = Laned.compose(ops.map((n: number) => n));
+      const block = compose(ops.map((n: number) => n));
       await expect(
         Laned([1], block, refusing, { concurrent: 2 }).toArray(),
       ).rejects.toThrow(RangeError);
