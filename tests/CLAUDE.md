@@ -13,7 +13,7 @@ Rules for `tests/`, on top of the root [CLAUDE.md](../CLAUDE.md). Every test goe
 - [`furthest.test.ts`](furthest.test.ts): who goes on when several can: the job furthest down, in one pipeline, and what a composed operator does while the pipeline around it waits.
 - [`traces.test.ts`](traces.test.ts): when each call starts in an ordered pipeline around a composed operator, on a clock that moves only when nothing else can go on: the maintainer's traces of `docs/concurrency-decisions.md`. Its clock ends the calls of one moment together, as the traces are written, or one after another, as real timers do.
 - [`signal.test.ts`](signal.test.ts): the `signal` option.
-- [`types.test.ts`](types.test.ts): the types, with `expectTypeOf` and `@ts-expect-error`. Its pipelines do run, so give them real values.
+- [`types.test.ts`](types.test.ts): the types, with `expectTypeOf` and `@ts-expect-error`. Its pipelines do run, so give them real values. `src/CLAUDE.md`'s "Checking a change" says which cases a change to a type needs, so that inference stays as it was.
 - [`stress/`](stress): large inputs, and random pipelines in every order compared with one item at a time (`pnpm test:perf`).
 - [`scripts/`](scripts): the tests of `scripts/` (`pnpm test:scripts`).
 

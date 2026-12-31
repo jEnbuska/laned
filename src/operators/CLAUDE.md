@@ -35,7 +35,7 @@ Before adding one, check that it is an operator: an operator changes which items
 4. JSDoc on the outer function: what it gives, what it awaits, what it does with several items at once if that differs, `@param`, `@returns`, `@throws` and an `@example` with its real output.
 5. `Laned.ts`: a line in `lanedOperators`, with a one-line JSDoc.
 6. The README: a line in the "Operators" table.
-7. Tests, as `tests/CLAUDE.md` says: its cases in `tests/operators.test.ts`, with a callback that returns a `Promise` too, a line in the empty-source test, and its types in `tests/types.test.ts`.
+7. Tests, as `tests/CLAUDE.md` says: its cases in `tests/operators.test.ts`, with a callback that returns a `Promise` too, a line in the empty-source test, and its types in `tests/types.test.ts`. "Checking a change" in [`src/CLAUDE.md`](../CLAUDE.md) says which cases show that inference is kept.
 8. `changes/<ticket>.md`.
 
 `operators/utils.ts` has the argument checks, which the resolvers use too (decision 27): a resolver's callback is checked with `assertIsCallback`, since it is always a function.
