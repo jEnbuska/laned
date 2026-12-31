@@ -7,6 +7,12 @@ import { inAnyOrder, later, sources, tracked } from "./utils.ts";
 
 const numbers = [1, 2, 3, 4, 5, 6];
 
+function assertIsString(value: unknown): asserts value is string {
+  if (typeof value !== "string") {
+    throw new TypeError(`not a string: ${value}`);
+  }
+}
+
 describe.each(sources)(
   "operators over a $kind source, with the $runner runner",
   ({ pipe, ordered }) => {
@@ -37,6 +43,18 @@ describe.each(sources)(
         [5, 0],
         [6, 1],
       ]);
+    });
+
+    test("tap gives the items on when its assertion function passes", async () => {
+      const result = pipe(["a", "b"], Laned.tap(assertIsString));
+      expect(await result.toArray()).toEqual(["a", "b"]);
+    });
+
+    test("tap rejects with what its assertion function throws", async () => {
+      const result = pipe(["a", 1, "b"], Laned.tap(assertIsString));
+      await expect(result.toArray()).rejects.toThrow(
+        new TypeError("not a string: 1"),
+      );
     });
 
     test.each([
