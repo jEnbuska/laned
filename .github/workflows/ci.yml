@@ -79,7 +79,7 @@ jobs:
         run: pnpm audit --audit-level=high
 
   # Every test, the scripts' and stress tests included, on every major Node.js
-  # version the library supports: `engines` in package.json says >=22.
+  # version the library supports: `engines` in package.json says >=22.12.
   test:
     name: Test (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
@@ -113,7 +113,7 @@ jobs:
 
   # The built package, run by examples/node-ts's smoke test on every major
   # Node.js version the library supports: `engines` in package.json says
-  # >=22. The library is built with the Node.js in .nvmrc, like the rest of
+  # >=22.12. The library is built with the Node.js in .nvmrc, like the rest of
   # the tooling, and the example is compiled and run with the matrix version.
   node-example:
     name: Node example (${{ matrix.node }})

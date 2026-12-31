@@ -53,7 +53,7 @@ Before finishing a change, which is after pushing it and before marking its PR r
 
 ## Tooling
 
-- Node.js 24 for development (`.nvmrc`). The library itself supports Node.js 22 and newer (`engines` in `package.json`), and Chrome 122, Firefox 131 and Safari 18.4 or newer, the first browsers with the native Iterator helpers. It calls the Iterator helpers and `Promise.withResolvers` directly, with no polyfills or fallbacks.
+- Node.js 24 for development (`.nvmrc`). The library itself supports Node.js 22.12 and newer (`engines` in `package.json`), the first that can `require` an ES module, and Chrome 122, Firefox 131 and Safari 18.4 or newer, the first browsers with the native Iterator helpers. It calls the Iterator helpers and `Promise.withResolvers` directly, with no polyfills or fallbacks.
 - TypeScript 7 is the native `tsgo` compiler, run as `tsc`. Tools that need the JavaScript TypeScript API (typescript-eslint and similar) don't work with it. The examples keep TypeScript 5 on purpose, to check that the published types work for consumers who haven't moved to 7.
 - Source files are plain type-strippable TypeScript (`erasableSyntaxOnly`, `verbatimModuleSyntax`): relative imports with the `.ts` extension, `import type` for types, no enums, namespaces or constructor parameter properties.
 - Linting is oxlint, formatting oxfmt (80 columns). There is no ESLint or Prettier. Unused names starting with `_` are allowed.

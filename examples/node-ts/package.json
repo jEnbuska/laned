@@ -6,8 +6,8 @@
   "type": "module",
   "scripts": {
     "build": "tsc",
-    "start": "node dist/index.js",
-    "smoke-test": "tsc && node dist/index.js"
+    "start": "node dist/index.js && node dist/require.cjs && node dist/dynamic-import.cjs",
+    "smoke-test": "tsc && node dist/index.js && node dist/require.cjs && node dist/dynamic-import.cjs"
   },
   "dependencies": {
     "@jenbuska/laned": "workspace:*"
