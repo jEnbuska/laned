@@ -321,6 +321,7 @@ await Laned([1, 2, 3], Laned.map(scan((sum, n) => sum + n, 0)), {
 - **`maxConcurrent` is the most calls of the callback that run at once**, whatever `concurrent` is, while the rest of the pipeline keeps its count: an integer from 1 to 50. Without it, a pipeline with a `concurrent` above 1 makes several of the callback's calls at once, and they share what `init` declared: change that in one go, never across an `await`, or say `maxConcurrent: 1`.
 - **One such object used in two operators has a memory in each**, since each operator calls `init` itself.
 - `takeWhile` and `batch` ask their predicate about one item at a time anyway, so `maxConcurrent` changes nothing there.
+- **The resolvers take a function, not such an object.** A resolver's callback is written where the pipeline is read, once, so calling `init` there yourself does the same: `.every(distinct().init())`, for a `distinct()` that returns one.
 
 A callback with nothing to remember can use the same object for its limit alone. Here four users are loaded at a time, and two saved:
 

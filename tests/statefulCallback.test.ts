@@ -517,3 +517,20 @@ describe("a definition that is wrong", () => {
     expect(log.reads).toBe(0);
   });
 });
+
+describe("a resolver takes a function, not a definition", () => {
+  test("every with a definition is a type error, and rejects with a TypeError", async () => {
+    // @ts-expect-error a resolver's callback is a function only
+    const result = Laned([1, 2, 3]).every(distinct<number>());
+    await expect(result).rejects.toThrow(
+      "every(predicate): predicate must be a function, but got [object Object]",
+    );
+  });
+
+  test("what the definition's init returns is the resolver's callback: are the items all different", async () => {
+    const repeated = Laned([1, 2, 2, 3]).every(distinct<number>().init());
+    expect(await repeated).toBe(false);
+    const different = Laned([1, 2, 3]).every(distinct<number>().init());
+    expect(await different).toBe(true);
+  });
+});
