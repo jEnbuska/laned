@@ -64,7 +64,7 @@ Rules:
 - **Functional by default.** Prefer small composable functions and closures to classes, imperative state machines or a check added for one bug.
 - **Each thing is done in one place.** Before adding logic, check that no other layer already does it. Only the loop knows whether the source is sync or async: operators and resolvers never branch on it.
 - **The same thing has the same name.** `signal` is the user's `AbortSignal`, `source` only the pipeline's source, `iterator` that source opened, `generator` an operator that was started.
-- **A function that throws unless something holds is named `assertIs…` and typed as an assertion**: `assertIsSource(source): asserts source is ILanedSource`, not `checkSource(…): void`. One that gives the value back is named `as…`: `asCount`, `asWriteResult`.
+- **A function that throws unless something holds is named `assertIs…` and typed as an assertion**: `assertIsSource(source): asserts source is ILanedSource`, not `checkSource(…): void`. One that checks a value and gives it back is named `as…`: `asConcurrentCount`, `asWriteResult`. One that makes something else of what it is given is named `to…` (the maintainer, 2026-12-31: "we use as when we assert something and return it but to prefix is different it can transform the passed value"): `toStatefulCallback` makes a definition of a function.
 - **No inline empty functions.** Catch a rejection that has nowhere to go with `ignoreError` (`utils/error.ts`), not `() => {}`.
 
 ## Runtimes

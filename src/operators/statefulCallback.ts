@@ -70,7 +70,7 @@ export type LanedCallback<Cb extends (...args: any[]) => any> =
  * unless it is a function or has an `init` function, and a `RangeError` for
  * a `maxConcurrent` that is no integer from 1 to 50.
  */
-export function asStatefulCallback<Cb extends (...args: any[]) => any>(
+export function toStatefulCallback<Cb extends (...args: any[]) => any>(
   method: string,
   name: string,
   callback: LanedCallback<Cb>,

@@ -1611,7 +1611,7 @@ export type IStatefulCallback<Cb extends (...args: any[]) => any> = {
 
 ```ts
 // src/operators/map.ts
-const { init, maxConcurrent } = asStatefulCallback("map", "mapper", mapper); // a wrong one throws here, where it is written
+const { init, maxConcurrent } = toStatefulCallback("map", "mapper", mapper); // a wrong one throws here, where it is written
 return function initMap() {
   const callback = init(); // once for each Laned(…)
   let index = 0;

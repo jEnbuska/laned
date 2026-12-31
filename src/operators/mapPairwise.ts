@@ -1,5 +1,5 @@
 import {
-  asStatefulCallback,
+  toStatefulCallback,
   type IStatefulCallback,
   type LanedCallback,
 } from "./statefulCallback.ts";
@@ -34,7 +34,7 @@ export function mapPairwise<T, TOut>(
 export function mapPairwise<T, TOut>(
   mapper: LanedCallback<(previous: T, next: T) => TOut>,
 ): ICreateOperator<T, Awaited<TOut>> {
-  const { init, maxConcurrent } = asStatefulCallback(
+  const { init, maxConcurrent } = toStatefulCallback(
     "mapPairwise",
     "mapper",
     mapper,
