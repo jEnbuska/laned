@@ -268,6 +268,69 @@ describe("the exported types", () => {
   });
 });
 
+describe("the exports: Laned, ops and compose", () => {
+  test("ops has the operators that take a pipeline's items, and nothing else", () => {
+    expect(Object.keys(ops).sort()).toEqual([
+      "batch",
+      "drop",
+      "dropLast",
+      "filter",
+      "flat",
+      "flatMap",
+      "map",
+      "mapPairwise",
+      "take",
+      "takeWhile",
+      "tap",
+    ]);
+  });
+
+  test("an operator of ops is what a pipeline takes", async () => {
+    const double = ops.map((n: number) => n * 2);
+    expectTypeOf(double).toEqualTypeOf<ICreateOperator<number, number>>();
+    expect(await Laned([1, 2], double).toArray()).toEqual([2, 4]);
+  });
+
+  test("compose is an export of its own, and not an operator of ops", async () => {
+    const doubleTwice = compose(
+      ops.map((n: number) => n * 2),
+      ops.map((n) => n * 2),
+    );
+    expectTypeOf(doubleTwice).toEqualTypeOf<ICreateOperator<number, number>>();
+    expect(await Laned([1, 2], doubleTwice).toArray()).toEqual([4, 8]);
+    expectTypeOf(ops).not.toHaveProperty("compose");
+    expect("compose" in ops).toBe(false);
+  });
+
+  test("Laned is the function alone, with no operator on it", () => {
+    expect(Object.keys(Laned)).toEqual([]);
+    // @ts-expect-error the operators are ops.map and the others
+    expect(Laned.map).toBeUndefined();
+    // @ts-expect-error
+    expect(Laned.filter).toBeUndefined();
+    // @ts-expect-error
+    expect(Laned.tap).toBeUndefined();
+    // @ts-expect-error
+    expect(Laned.take).toBeUndefined();
+    // @ts-expect-error
+    expect(Laned.takeWhile).toBeUndefined();
+    // @ts-expect-error
+    expect(Laned.drop).toBeUndefined();
+    // @ts-expect-error
+    expect(Laned.dropLast).toBeUndefined();
+    // @ts-expect-error
+    expect(Laned.flat).toBeUndefined();
+    // @ts-expect-error
+    expect(Laned.flatMap).toBeUndefined();
+    // @ts-expect-error
+    expect(Laned.mapPairwise).toBeUndefined();
+    // @ts-expect-error
+    expect(Laned.batch).toBeUndefined();
+    // @ts-expect-error compose is an export of its own
+    expect(Laned.compose).toBeUndefined();
+  });
+});
+
 describe("compose", () => {
   test("its operators get their types from the pipeline around it", () => {
     const result = Laned(

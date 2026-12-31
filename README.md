@@ -156,9 +156,11 @@ await Laned(
 
 ### `compose(…operators)`
 
-Makes one operator of several, so that you can name a part of a pipeline and use it again:
+Makes one operator of several, so that you can name a part of a pipeline and use it again. It is an export of its own, beside `Laned` and `ops`:
 
 ```ts
+import { Laned, ops, compose } from "@jenbuska/laned";
+
 const shortWords = compose(
   ops.map((word: string) => word.trim()),
   ops.filter((word) => word.length < 5),
@@ -437,7 +439,7 @@ await doubled().first();
 | `batch(predicate)`     | arrays of items; a falsy `predicate(group, next, index)` starts a new group         | `batch((group) => group.length < 2)` over `[1, 2, 3]`: `[1, 2], [3]` |
 | `compose(…operators)`  | what its operators give, one after another                                          | see above                                                            |
 
-Every one is a function of `ops`, which is imported beside `Laned`: `ops.map(mapper)`, `ops.take(count)`.
+Every one but `compose` is a function of `ops`, which is imported beside `Laned`: `ops.map(mapper)`, `ops.take(count)`. `compose` is imported by its own name.
 
 - A type guard in `filter` and an assertion function in `tap` narrow the items' type for the operators after them: `tap(assertIsString)` gives strings on, and rejects the pipeline with what `assertIsString` throws for an item that is none. An `async` callback can't be an assertion function, and an `asserts item` with no type narrows nothing.
 - A count that isn't a number from 0 up throws a `RangeError`, and a callback that is neither a function nor an object with an `init` function ([A callback that remembers](#a-callback-that-remembers)) a `TypeError`, at once.
@@ -569,7 +571,7 @@ The package carries its own documentation: every operator, resolver and option h
 ## laned
 
 - A pipeline is one call: `await Laned(source, ops.map(f), ops.filter(g), { concurrent: 3 }).toArray()`. There is no `Laned.from(…)` and no chain of operator methods.
-- The operators are functions of `ops`, imported beside it: `import { Laned, ops } from "@jenbuska/laned"`. The resolvers (`toArray()`, `first()`, `reduce()` and the others) are methods of what `Laned(…)` returns, and each gives a `Promise`.
+- The operators are functions of `ops`, and `compose`, which makes one operator of several, is an export of its own: `import { Laned, ops, compose } from "@jenbuska/laned"`. The resolvers (`toArray()`, `first()`, `reduce()` and the others) are methods of what `Laned(…)` returns, and each gives a `Promise`.
 - An operator's callback may be async. A resolver's callback may not.
 - A pipeline is read once: a second resolver on the same pipeline rejects. Call `Laned(…)` again for each read.
 - Before using an operator, a resolver or an option, read its JSDoc in `node_modules/@jenbuska/laned/dist/index.d.ts`, or `node_modules/@jenbuska/laned/README.md`.
