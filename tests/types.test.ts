@@ -264,7 +264,6 @@ describe("the exported types", () => {
     const pipe: ILaned = Laned;
     const pipeline: ILanedPipeline<number> = pipe([1]);
     expectTypeOf(pipeline.toArray()).toEqualTypeOf<Promise<number[]>>();
-    expectTypeOf(pipe.take).toEqualTypeOf(ops.take);
   });
 });
 

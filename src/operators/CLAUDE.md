@@ -40,7 +40,7 @@ Before adding one, check that it is an operator: an operator changes which items
 2. `maxConcurrent: 1` if what it does with an item depends on the items before it. Otherwise what its copies share is declared in `init<Name>` and changed in one go.
 3. It awaits what its callback returns and what it writes, and its type says `Awaited`.
 4. JSDoc on the outer function: what it gives, what it awaits, what it does with several items at once if that differs, `@param`, `@returns`, `@throws` and an `@example` with its real output.
-5. `Laned.ts`: a line in `lanedOperators`, with a one-line JSDoc.
+5. `ops.ts`: an `export` line for it, so it is `ops.<name>`. Nothing is added to `Laned`.
 6. The README: a line in the "Operators" table.
 7. Tests, as `tests/CLAUDE.md` says: its cases in `tests/operators.test.ts`, with a callback that returns a `Promise` too, a line in the empty-source test, and its types in `tests/types.test.ts`. "Checking a change" in [`src/CLAUDE.md`](../CLAUDE.md) says which cases show that inference is kept.
 8. `changes/<ticket>.md`.

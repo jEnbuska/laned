@@ -1,53 +1,9 @@
-import { batch } from "./operators/batch.ts";
 import { compose } from "./operators/compose.ts";
-import { drop } from "./operators/drop.ts";
-import { dropLast } from "./operators/dropLast.ts";
-import { filter } from "./operators/filter.ts";
-import { flat } from "./operators/flat.ts";
-import { flatMap } from "./operators/flatMap.ts";
-import { map } from "./operators/map.ts";
-import { mapPairwise } from "./operators/mapPairwise.ts";
-import { take } from "./operators/take.ts";
-import { takeWhile } from "./operators/takeWhile.ts";
-import { tap } from "./operators/tap.ts";
 import type { ILanedCompose, ILanedSignatures } from "./overloads.ts";
 import { createPipeline } from "./pipeline/createPipeline.ts";
 
-const lanedOperators = {
-  /** Gives what `mapper(item, index)` returns for each item. */
-  map,
-  /** Gives the items `predicate(item, index)` returns a truthy value for. */
-  filter,
-  /** Calls `callback(item, index)` with each item, and gives it unchanged. */
-  tap,
-  /** Gives the first `count` items, then closes the source. */
-  take,
-  /** Gives items until `predicate(item, index)` is falsy for one. */
-  takeWhile,
-  /** Gives every item after the first `count`. */
-  drop,
-  /** Gives every item but the last `count`. */
-  dropLast,
-  /** Gives the items of each item that is an array, `depth` levels deep. */
-  flat,
-  /** Gives each item of the iterable `mapper(item, index)` returns. */
-  flatMap,
-  /** Gives what `mapper(previous, next)` returns for each pair of items. */
-  mapPairwise,
-  /**
-   * Gives arrays of items: a falsy `predicate(group, next, index)` starts a
-   * new one.
-   */
-  batch,
-  /**
-   * Makes one operator of several, to give a part of a pipeline a name and
-   * to use it again. The pipeline runs it as its operators written out.
-   */
-  compose: compose as ILanedCompose,
-};
-
-/** The `Laned` function, with the operators as its properties. */
-export type ILaned = ILanedSignatures & typeof lanedOperators;
+/** The `Laned` function, with `compose` as its property. */
+export type ILaned = ILanedSignatures & { compose: ILanedCompose };
 
 /**
  * `Laned(source, …operators, options?)` runs `source` through the operators
@@ -60,13 +16,13 @@ export type ILaned = ILanedSignatures & typeof lanedOperators;
  * - A `Promise` an operator's callback returns is awaited before the next
  *   operator gets it: one item at a time and in order, unless the options
  *   say `concurrent`.
- * - The operators are functions on `Laned`: `ops.map`, `filter`, `tap`,
- *   `take`, `takeWhile`, `drop`, `dropLast`, `flat`, `flatMap`,
- *   `mapPairwise`, `batch` and `compose`.
+ * - The operators are functions of `ops`, the export beside `Laned`:
+ *   `ops.map`, `filter`, `tap`, `take`, `takeWhile`, `drop`, `dropLast`,
+ *   `flat`, `flatMap`, `mapPairwise` and `batch`.
  *
  * @param source An iterable, an iterator or an async iterable. A `Promise`
  *   of one is not a source: `await` it first.
- * @param operators Up to 30 operators, each made by a function on `Laned`.
+ * @param operators Up to 30 operators, each made by a function of `ops`.
  *   An item goes through them in the order they are written.
  * @param options Always last: `{ concurrent, signal }`.
  * @returns The pipeline: an async iterator with the resolvers as its methods.
@@ -95,7 +51,6 @@ export type ILaned = ILanedSignatures & typeof lanedOperators;
  * }
  * ```
  */
-export const Laned: ILaned = Object.assign(
-  createPipeline as ILanedSignatures,
-  lanedOperators,
-);
+export const Laned: ILaned = Object.assign(createPipeline as ILanedSignatures, {
+  compose: compose as ILanedCompose,
+});
