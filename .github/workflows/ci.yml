@@ -69,6 +69,12 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # The playground (examples/playground) has no job of its own: its `test`
+      # script is a type check and a Vite build against the dist/ built above,
+      # with no browser or Node.js matrix to repeat it on.
+      - name: Build the playground
+        run: pnpm --filter playground-example test
+
       # Checks the dependencies for known vulnerabilities of high severity or
       # worse before a release. The package has no runtime dependencies, so
       # nothing here reaches its users: PRs into dev skip it, and Dependabot
@@ -111,7 +117,7 @@ jobs:
           node --version
           pnpm test:all
 
-  # The built package, run by examples/node-ts's smoke test on every major
+  # The built package, run by examples/node-ts's `test` script on every major
   # Node.js version the library supports: `engines` in package.json says
   # >=22.12. The library is built with the Node.js in .nvmrc, like the rest of
   # the tooling, and the example is compiled and run with the matrix version.
@@ -153,7 +159,7 @@ jobs:
       - name: Smoke test the example
         run: |
           pnpm --filter node-ts-example exec node --version
-          pnpm --filter node-ts-example smoke-test
+          pnpm --filter node-ts-example test
 
   # The built package in a browser app (examples/react-vite), one job per
   # browser engine, WebKit standing in for Safari.

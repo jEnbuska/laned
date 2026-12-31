@@ -185,6 +185,134 @@ describe("the concurrent option of a pipeline", () => {
   });
 });
 
+describe("compose.of", () => {
+  const double = () => ops.map((n: number) => n * 2);
+
+  test("a composable that starts with it gives what its operators give", async () => {
+    const doubledEvens = compose(
+      compose.of<number>(),
+      ops.filter((n) => n % 2 === 0),
+      ops.map((n) => later(n * 2)),
+    );
+    expect(await Laned([1, 2, 3, 4], doubledEvens).toArray()).toEqual([4, 8]);
+  });
+
+  test("a composable without it gives the same", async () => {
+    const doubledEvens = compose(
+      ops.filter((n: number) => n % 2 === 0),
+      ops.map((n) => later(n * 2)),
+    );
+    expect(await Laned([1, 2, 3, 4], doubledEvens).toArray()).toEqual([4, 8]);
+  });
+
+  test("with no type, first in a composable in a pipeline, it gives the same", async () => {
+    const result = Laned(
+      [1, 2, 3, 4],
+      compose(
+        compose.of(),
+        ops.filter((n) => n % 2 === 0),
+        ops.map((n) => later(n * 2)),
+      ),
+    );
+    expect(await result.toArray()).toEqual([4, 8]);
+  });
+
+  test("one kept in a variable starts any number of composables", async () => {
+    const numbers = compose.of<number>();
+    const doubled = compose(numbers, double());
+    const firstTwo = compose(numbers, ops.take(2));
+    expect(await Laned([1, 2, 3], doubled, firstTwo).toArray()).toEqual([2, 4]);
+  });
+
+  test("alone in a composable, it gives the items on unchanged", async () => {
+    const everything = compose(compose.of<number>());
+    expect(await Laned([1, 2, 3], everything).toArray()).toEqual([1, 2, 3]);
+  });
+
+  test("as the only operator of a pipeline, it gives the items on unchanged", async () => {
+    expect(await Laned([1, 2, 3], compose.of<number>()).toArray()).toEqual([
+      1, 2, 3,
+    ]);
+  });
+
+  test("alone, it gives a Promise among the items on awaited, as a pipeline with no operators does", async () => {
+    const source = [later(1), 2];
+    expect(await Laned(source).toArray()).toEqual([1, 2]);
+    expect(await Laned(source, compose.of()).toArray()).toEqual([1, 2]);
+  });
+
+  test("between the operators of a pipeline, it changes nothing", async () => {
+    const result = Laned(
+      [1, 2, 3],
+      compose.of(),
+      double(),
+      compose.of(),
+      ops.take(2),
+      compose.of(),
+    );
+    expect(await result.toArray()).toEqual([2, 4]);
+  });
+
+  test("in the middle and at the end of a composable, it changes nothing", async () => {
+    const doubled = compose(
+      compose.of<number>(),
+      double(),
+      compose.of<number>(),
+      double(),
+      compose.of<number>(),
+    );
+    expect(await Laned([1, 2, 3], doubled).toArray()).toEqual([4, 8, 12]);
+  });
+
+  test("in a composable inside another, it changes nothing", async () => {
+    const doubled = compose(
+      compose.of<number>(),
+      compose(compose.of()),
+      compose(compose.of(), double()),
+    );
+    expect(await Laned([1, 2, 3], doubled).toArray()).toEqual([2, 4, 6]);
+  });
+
+  test("with a concurrent of 3 in many-per-step, it changes nothing", async () => {
+    const result = Laned(
+      [30, 10, 20],
+      compose(
+        compose.of(),
+        ops.map((ms) => later(ms, ms)),
+      ),
+      { concurrent: [3, "many-per-step"] },
+    );
+    expect(await result.toArray()).toEqual([30, 10, 20]);
+  });
+
+  test("with a concurrent of 3 in unordered, the quickest item still comes first", async () => {
+    const result = Laned(
+      [30, 10, 20],
+      compose(
+        compose.of(),
+        ops.map((ms) => later(ms, ms)),
+      ),
+      { concurrent: [3, "unordered"] },
+    );
+    expect(await result.toArray()).toEqual([10, 20, 30]);
+  });
+
+  test("it reads only what is asked for, and the source is closed", async () => {
+    const { source, log } = tracked(range(Infinity));
+    const pipeline = Laned(source, compose(compose.of()), ops.take(2));
+    expect(log.reads).toBe(0);
+    expect(await pipeline.toArray()).toEqual([1, 2]);
+    expect(log.reads).toBe(2);
+    expect(log.closed).toBe(true);
+  });
+
+  test("it is run by a pipeline, and can't be created by itself", () => {
+    const numbers = compose.of<number>();
+    expect(() => numbers()).toThrow(TypeError);
+    expect(() => numbers()).toThrow("is run by the pipeline it is in");
+  });
+});
+
 describe("a composed operator", () => {
   test("starts from the beginning in each pipeline, and each time it's in one", async () => {
     const firstTwo = compose(ops.take<number>(2));

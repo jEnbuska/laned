@@ -1803,6 +1803,72 @@ dropWhile((n) => n < 5): [5, 1, 3]       a filter that remembers: [5, 1, 3]     
 - **What it contradicts:** nothing. `takeWhile` does what it did, and only its JSDoc changed. The protocol has no new message or field, and nothing in `src/pipeline` or `src/runners` knows of the three.
 - **The tests:** the rows of both tables in `tests/operators.test.ts`, what is read and closed in `tests/runner.test.ts`, the orders in `tests/orders.test.ts`, a definition in `tests/statefulCallback.test.ts`, and the types in `tests/types.test.ts`.
 
+### 52. `compose.of<T>()` says what a composable takes: an operator in its type, which a pipeline leaves out
+
+Decided 2026-12-31, in this repository ([#40](https://github.com/jEnbuska/laned/issues/40)). A composable kept in a variable has no pipeline to take its items' type from, so its first operator's callback had to carry it, and how depended on which operator came first: a type on the callback's argument for `map`, a type argument for `filter`, and nothing at all to write it on for `take`. The maintainer: "please consider could we make compose more easy to write", with `compose<number>(map(toDouble), …)` as what they would like, and "This would be important for re-usable composables". Told that `compose<number>(…)` can't be typed, since TypeScript can't take one type argument and infer the rest: "Hmm maybe instead: We change compose so that the first arg must be compose.of<T>()".
+
+It was decided three times that day, and the last one holds:
+
+1. Required: "I would make it required just to make things consistent". Built that way first: a first parameter of its own type on each of `compose`'s 30 signatures, a `TypeError` without it, and every existing call changed. It was breaking.
+2. Accepted alone too: "Maybe we should also accept: compose(composed.of()) so the user does not get an type error while they are still writing code".
+3. Optional, and an operator in its type, which replaced the first: "I would propose that we treat composeOf like any other operator in the typing. It would not be required, but if it's detected then we filter it out from the opertors", and "basically it would be like tap but it actually gets removed". Nothing breaks, and the second wish holds by itself.
+
+```ts
+import { Laned, ops, compose } from "@jenbuska/laned";
+
+type User = { name: string; active: boolean };
+
+const activeNames = compose(
+  compose.of<User>(),
+  ops.filter((user) => user.active),
+  ops.map((user) => user.name),
+);
+
+await Laned(
+  [
+    { name: "Ada", active: true },
+    { name: "Bob", active: false },
+  ],
+  activeNames,
+).toArray();
+// => ["Ada"]
+```
+
+Measured with TypeScript 7.1.2 on `of<T>(): Op<T, T>` and the signatures of `compose` as they were, and again with [#35](https://github.com/jEnbuska/laned/issues/35)'s change to `ILanedOperator` applied. The last column is empty where #35 changes nothing.
+
+| Call                                                                                             | Result                                       | With #35's change            |
+| ------------------------------------------------------------------------------------------------ | -------------------------------------------- | ---------------------------- |
+| `compose(compose.of<User>(), filter((user) => user.active), map((user) => user.name), take(3))`  | an operator from `User` to `string`          |                              |
+| the same with `take(3)` right after it, which has no callback                                    | an operator from `User` to `string`          |                              |
+| `compose(compose.of<number>(), map(toDouble), map(String))`, callbacks by name                   | an operator from `number` to `string`        |                              |
+| `compose(compose.of<number>(), map(String))`, the callback after it takes `any`                  | an operator from `number` to `string`        |                              |
+| `compose(compose.of<User>(), map((item: { name: string }) => item.name))`, it takes more         | an operator from `User` to `string`          |                              |
+| `compose(compose.of<number>(), filter(Boolean), tap(console.log))`                               | an operator from `number` to `number`        |                              |
+| `compose(map(toDouble), map(String))`, without it                                                | an operator from `number` to `string`        |                              |
+| `compose(compose.of<User>())`, alone, and `compose.of<User>()` by itself                         | an operator from `User` to `User`            |                              |
+| `Laned(users, compose.of<User>())`, and with no type                                             | `ILanedPipeline<User>`                       |                              |
+| inside a pipeline, no type: `Laned(users, compose(compose.of(), filter((user) => user.active)))` | inferred, `ILanedPipeline<User>`             |                              |
+| in the middle of a pipeline, inside another composable, between two operators, no type           | inferred                                     |                              |
+| into a variable typed `ICreateOperator<User, string>`, no type                                   | inferred                                     |                              |
+| `compose(map((n: number) => n * 2), compose.of<number>(), map((n) => n + 1))`, in the middle     | an operator from `number` to `number`        |                              |
+| kept in a variable, no type, inline callbacks: `compose(compose.of(), map((n) => n))`            | an operator from `unknown`; `n` is `unknown` |                              |
+| kept in a variable, no type: `compose(compose.of(), map(toDouble), map(String))`                 | no error: an operator from `unknown`         | an error where it is written |
+| `Laned(["a"], noType)`, where `noType` is the row above                                          | compiles, and gives `"NaN"`                  | the row above is the error   |
+| `compose(compose.of<{ name: string }>(), map((user: User) => user.active))`, it needs more       | no error: from `{ name: string }`            | an error where it is written |
+| `compose.of<string>()` in a pipeline of numbers, in a composable or directly                     | an error                                     |                              |
+| `compose(compose.of<string>(), map(toDouble))`, the operator after it takes something else       | an error                                     |                              |
+| `compose(map((n: number) => n * 2), compose.of<string>(), …)`, another type in the middle        | an error                                     |                              |
+| without the call: `compose(compose.of<User>, …)`                                                 | an error                                     |                              |
+
+- **In its type it is an operator from `T` to `T`**: `of<T>(): Op<T, T>` on `ILanedCompose`, with nothing else new. `compose`'s 30 signatures, and every call of `compose` that was written before, are as they were. TypeScript reads the items' type from the first operator before the ones after it, so with `compose.of<User>()` first every callback gets `User` with no type written on it, and an operator with no callback, such as `take`, can follow it.
+- **It is optional**: a `compose` without it takes what its first operator takes, as before, and the rows of [#40](https://github.com/jEnbuska/laned/issues/40)'s "Why" hold for it as they did.
+- **It may stand wherever an operator may**: first, in the middle, where it says what the operator before it gives, alone in a `compose`, or in a pipeline directly. So `compose(compose.of<User>())` needs no signature of its own.
+- **A pipeline leaves it out.** At run time it is a composed operator made of no operators (`toComposed([])` in `src/operators/compose.ts`), and a pipeline writes every composed operator out as its parts before anything is created (decision 14). So no code looks for it, no generator is made for it, and nothing runs differently: there is no timeline. As the only operator of a pipeline it leaves none, and the pipeline gives its items on, as one with no operators does.
+- **With no type it takes the type of the items where it is written**: TypeScript reads it from where the result goes, in a pipeline, after another operator, or into a variable that has the operator's type. `T` has no default, so with nothing to read it from it is `unknown`, as an operator's own type parameter is: an inline callback after it gets `unknown`, which is an error as soon as the item is used.
+- **`compose.of()` with no type, kept in a variable, stays `unknown`** (the maintainer, 2026-12-31: "Leave it unknown"). Before a callback passed by name that is no error today: `compose(compose.of(), map(toDouble))` compiles as an operator from `unknown`, where the same without `compose.of()` is one from `number`: the two rows of the table. #35 makes it an error where it is written. Not built: a default of `never` and one conditional parameter in `of`'s signature make it an error today, with TypeScript's "Expected 1 arguments, but got 0" as its message (measured).
+- **The decisions above keep the code they were written with**: a `compose` in them has no `compose.of`, and needs none.
+- **What it contradicts:** nothing about how a pipeline runs, and nothing that was written before it. It takes back the first decision of the same day, above, that `compose.of<T>()` is required.
+
 ## Open
 
 - **Done by decisions 34, 36 and 39.** From decision 21: `createOnePerStepRunner` and `createUnorderedRunner` (`startOnePerStep` and `startUnordered` then) haven't got `give()` or the rule that a copy that is done ends its step, so in "one-per-step" and "unordered" the runners still end while the reader holds an item. An `init` that throws now does so at the first read, and the source stays open then: no operator of the library throws there any more.

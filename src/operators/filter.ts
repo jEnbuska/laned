@@ -33,24 +33,34 @@ import type { ICreateOperator } from "../protocol.ts";
  * ```
  */
 export function filter<T, TOut extends T>(
-  predicate: IStatefulCallback<(next: T, index: number) => next is TOut>, // a signature of its own, and the first: statefulCallback.ts says why
+  predicate: unknown extends T
+    ? never
+    : IStatefulCallback<(next: NoInfer<T>, index: number) => next is TOut>, // a signature of its own, and the first; a guard of more than the items fits no TOut here, so that call goes on to the next signature, which keeps the items' type: statefulCallback.ts says why
 ): ICreateOperator<T, TOut>;
 export function filter<T>(
   predicate: unknown extends T
     ? never
     : IStatefulCallback<(next: NoInfer<T>, index: number) => unknown>, // `never` where no pipeline gives T, so that call goes on to the same signature without NoInfer: statefulCallback.ts says why
 ): ICreateOperator<T>;
+export function filter<T, TOut extends T>(
+  predicate: IStatefulCallback<(next: T, index: number) => next is TOut>,
+): ICreateOperator<T, TOut>;
 export function filter<T>(
   predicate: IStatefulCallback<(next: T, index: number) => unknown>,
 ): ICreateOperator<T>;
 export function filter<T, TOut extends T>(
-  predicate: (next: T, index: number) => next is TOut,
+  predicate: unknown extends T
+    ? never
+    : (next: NoInfer<T>, index: number) => next is TOut,
 ): ICreateOperator<T, TOut>;
 export function filter<T>(
   predicate: unknown extends T
     ? never
     : (next: NoInfer<T>, index: number) => unknown,
 ): ICreateOperator<T>;
+export function filter<T, TOut extends T>(
+  predicate: (next: T, index: number) => next is TOut,
+): ICreateOperator<T, TOut>;
 export function filter<T>(
   predicate: (next: T, index: number) => unknown,
 ): ICreateOperator<T>;

@@ -162,7 +162,8 @@ Makes one operator of several, so that you can name a part of a pipeline and use
 import { Laned, ops, compose } from "@jenbuska/laned";
 
 const shortWords = compose(
-  ops.map((word: string) => word.trim()),
+  compose.of<string>(),
+  ops.map((word) => word.trim()),
   ops.filter((word) => word.length < 5),
 );
 
@@ -171,6 +172,10 @@ await Laned([" tea ", " coffee "], shortWords).toArray();
 await Laned(["milk ", "sugar"], shortWords).toArray();
 // => ["milk"]
 ```
+
+A composable kept in a variable has no pipeline to take its items' type from. `compose.of<T>()`, as its first operator, says it once, and every callback after it gets its types from there. It is typed as an operator that gives its items on, and it isn't run: a pipeline leaves it out, so it costs an item nothing.
+
+It is optional. Without it, the first callback's argument needs its type written out, as in `startingWith` below. It may stand wherever an operator may, alone too: `compose(compose.of<string>())` gives its items on, so a composable can be written before its operators are. Where the items' type is known already, as inside a pipeline, `compose.of()` needs no type; with nothing to take it from, it is `unknown`.
 
 It is a name for its operators and nothing more: a pipeline runs them as if they were written out in it. So it takes no options, and how many items are in work at once is the pipeline's `concurrent` (below).
 
@@ -444,7 +449,7 @@ await doubled().first();
 
 Every one but `compose` is a function of `ops`, which is imported beside `Laned`: `ops.map(mapper)`, `ops.take(count)`. `compose` is imported by its own name.
 
-- A type guard in `filter` and an assertion function in `tap` narrow the items' type for the operators after them: `tap(assertIsString)` gives strings on, and rejects the pipeline with what `assertIsString` throws for an item that is none. An `async` callback can't be an assertion function, and an `asserts item` with no type narrows nothing.
+- A type guard in `filter` and an assertion function in `tap` narrow the items' type for the operators after them: `tap(assertIsString)` gives strings on, and rejects the pipeline with what `assertIsString` throws for an item that is none. A type guard of more than the items are, such as an `isStringOrNumber` over strings, leaves their type as it is, as in the native `filter`. An `async` callback can't be an assertion function, and an `asserts item` with no type narrows nothing.
 - A count that isn't a number from 0 up throws a `RangeError`, and a callback that is neither a function nor an object with an `init` function ([A callback that remembers](#a-callback-that-remembers)) a `TypeError`, at once.
 - `flatMap`'s mapper must return an iterable or an iterator, sync or async, or a `Promise` of one: an array, a generator and an async generator all do. Every `Promise` on the way is awaited. A string or a plain value rejects with a `TypeError`.
 

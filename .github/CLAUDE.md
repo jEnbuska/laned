@@ -8,9 +8,9 @@ Rules for `.github/`, on top of the root [CLAUDE.md](../CLAUDE.md), which has wh
 
 CI (`.github/workflows/ci.yml`) has four jobs:
 
-- **`Lint, format, typecheck & build`**: `pnpm lint`, `pnpm knip`, `pnpm format:check`, `pnpm typecheck`, `pnpm changelog check` (the files in `changes/` are named after existing issues and have valid sections; it reads issues with the job's token, hence the job's `issues: read`) and `pnpm build`, and on PRs into `main` the dependency check last.
+- **`Lint, format, typecheck & build`**: `pnpm lint`, `pnpm knip`, `pnpm format:check`, `pnpm typecheck`, `pnpm changelog check` (the files in `changes/` are named after existing issues and have valid sections; it reads issues with the job's token, hence the job's `issues: read`), `pnpm build` and `examples/playground`'s `test` script (a type check and a Vite build against the built `dist/`), and on PRs into `main` the dependency check last.
 - **`Test (Node 22)`, `(24)` and `(26)`**: `pnpm test:all`, every test including the scripts' and stress tests that `pnpm test` leaves out, on each major Node.js version the library supports.
-- **`Node example (22)`, `(24)` and `(26)`**: builds the library with the Node.js in `.nvmrc`, then runs `examples/node-ts`'s `smoke-test` script with the matrix version.
+- **`Node example (22)`, `(24)` and `(26)`**: builds the library with the Node.js in `.nvmrc`, then runs `examples/node-ts`'s `test` script with the matrix version.
 - **`Browser example (chromium)`, `(firefox)` and `(webkit)`**: `examples/react-vite`'s Playwright tests, one browser per job.
 
 Both Node.js matrices are every major version `engines` (`>=22.12`) allows; keep them in step with it. The library calls the Iterator helpers and `Promise.withResolvers` directly, with no polyfills, so don't add a version that lacks them.

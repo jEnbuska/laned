@@ -34,7 +34,9 @@ import type { ICreateOperator } from "../protocol.ts";
  * ```
  */
 export function takeWhile<T, R extends T>(
-  predicate: IStatefulCallback<(next: T, index: number) => next is R>, // a signature of its own, and the first: statefulCallback.ts says why
+  predicate: unknown extends T
+    ? never
+    : IStatefulCallback<(next: NoInfer<T>, index: number) => next is R>, // a signature of its own, and the first; a guard of more than the items fits no R here, so that call goes on to the next signature, which keeps the items' type: statefulCallback.ts says why
 ): ICreateOperator<T, R>;
 export function takeWhile<T>(
   predicate: unknown extends T
@@ -43,19 +45,27 @@ export function takeWhile<T>(
         (next: NoInfer<T>, index: number) => boolean | Promise<boolean>
       >, // `never` where no pipeline gives T, so that call goes on to the same signature without NoInfer: statefulCallback.ts says why
 ): ICreateOperator<T>;
+export function takeWhile<T, R extends T>(
+  predicate: IStatefulCallback<(next: T, index: number) => next is R>,
+): ICreateOperator<T, R>;
 export function takeWhile<T>(
   predicate: IStatefulCallback<
     (next: T, index: number) => boolean | Promise<boolean>
   >,
 ): ICreateOperator<T>;
 export function takeWhile<T, R extends T>(
-  predicate: (next: T, index: number) => next is R,
+  predicate: unknown extends T
+    ? never
+    : (next: NoInfer<T>, index: number) => next is R,
 ): ICreateOperator<T, R>;
 export function takeWhile<T>(
   predicate: unknown extends T
     ? never
     : (next: NoInfer<T>, index: number) => boolean | Promise<boolean>,
 ): ICreateOperator<T>;
+export function takeWhile<T, R extends T>(
+  predicate: (next: T, index: number) => next is R,
+): ICreateOperator<T, R>;
 export function takeWhile<T>(
   predicate: (next: T, index: number) => boolean | Promise<boolean>,
 ): ICreateOperator<T>;
