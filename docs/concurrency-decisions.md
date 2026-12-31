@@ -1682,6 +1682,28 @@ Measured, in "many-per-step". The most calls at once were 4 loads and 2 saves th
 - **What it contradicts:** nothing. The protocol has no new message or field, and nothing in `src/pipeline` or `src/runners` knows of a definition. The count check moved from `src/pipeline/options.ts`, where decision 27 put it, to `src/protocol.ts`, beside `ICreateOperator`, whose `maxConcurrent` it is the range of: `src/operators` reads it now, and reading it from `options.ts`, which imports `map`, was a circle. It was split in two there (the maintainer, 2026-12-31: "some places where we call asConcurrentCount we dont use the return value"): `assertIsConcurrentCount` asserts, and `asConcurrentCount` gives the count back.
 - **The tests:** `tests/statefulCallback.test.ts`, and "a callback with state" in `tests/types.test.ts`.
 
+### 49. `as…` checks a value and gives it back, and `to…` makes something else of it
+
+Decided 2026-12-31, in this repository ([#22](https://github.com/jEnbuska/laned/issues/22) and [#28](https://github.com/jEnbuska/laned/issues/28)). The maintainer, on naming `toStatefulCallback`: "we use as when we assert something and return it but to prefix is different it can transform the passed value". And to "Should asCount and asCountAndOrder be renamed to… as well, in a ticket of their own?": "Ticket it". The two new names are the session's, the ticket's writer's. The decisions above keep the names of their day:
+
+| Before            | Now               | In                    |
+| ----------------- | ----------------- | --------------------- |
+| `asCount`         | `toCount`         | `operators/utils.ts`  |
+| `asCountAndOrder` | `toCountAndOrder` | `pipeline/options.ts` |
+
+```ts
+toCount("take", 2); // 2
+toCount("take", "2"); // 2: read as Iterator.prototype.take reads it, so not what it was given
+toCount("take", 1.5); // 1
+toCountAndOrder(3); // { concurrent: 3, order: "many-per-step" }
+toCountAndOrder([1, "unordered"]); // { concurrent: 1, order: "one-per-step" }
+asConcurrentCount(3, "{ concurrent }: the count"); // 3, or a RangeError: never another number
+```
+
+- **`asConcurrentCount`, `asWriteResult` and `asLanedResult` keep their names**: each gives back the value it was given, or throws. `assertIsConcurrentCount` and the other `assertIs…` functions give nothing back.
+- **A rename only**: what the two functions do, what they throw and their messages are as before, and no test changed. Nothing runs differently, so there is no timeline.
+- **What it contradicts:** decision 27, where the maintainer renamed the same function the other way ("toCount is badly named asCount would be better") and where `asCount` "checks a number and gives it back": for `"2"`, `1.5` and `-0.5` it gives back another number. And decision 46's "`asCount(method, count)` of `operators/utils.ts` keeps its name".
+
 ## Open
 
 - **Done by decisions 34, 36 and 39.** From decision 21: `createOnePerStepRunner` and `createUnorderedRunner` (`startOnePerStep` and `startUnordered` then) haven't got `give()` or the rule that a copy that is done ends its step, so in "one-per-step" and "unordered" the runners still end while the reader holds an item. An `init` that throws now does so at the first read, and the source stays open then: no operator of the library throws there any more.

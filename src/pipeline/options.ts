@@ -48,7 +48,7 @@ function getOptions({
   concurrent,
 }: ILanedOptions): Omit<SplitLanedOptions, "operators"> {
   assertIsAbortSignal(signal);
-  return { signal, ...asCountAndOrder(concurrent) };
+  return { signal, ...toCountAndOrder(concurrent) };
 }
 
 /**
@@ -79,7 +79,7 @@ function isOptions(arg: unknown): arg is ILanedOptions | undefined | null {
  *   concurrent of 1 is one item at a time too: nothing can overtake;
  * - a higher concurrent alone has the order "many-per-step".
  */
-function asCountAndOrder(
+function toCountAndOrder(
   arg: ILanedConcurrent = 1,
 ): Pick<SplitLanedOptions, "concurrent" | "order"> {
   const pair: readonly unknown[] = Array.isArray(arg) ? arg : [arg];

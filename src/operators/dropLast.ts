@@ -1,4 +1,4 @@
-import { asCount } from "./utils.ts";
+import { toCount } from "./utils.ts";
 import type { ICreateOperator } from "../protocol.ts";
 
 /**
@@ -17,7 +17,7 @@ import type { ICreateOperator } from "../protocol.ts";
  * ```
  */
 export function dropLast<T>(count: number): ICreateOperator<T> {
-  const size = asCount("dropLast", count);
+  const size = toCount("dropLast", count);
   return function initDropLast() {
     return {
       maxConcurrent: 1, // it holds the last items, which one copy does alone

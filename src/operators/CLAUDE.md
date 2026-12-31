@@ -29,7 +29,7 @@ Rules for `src/operators/`, on top of [`src/CLAUDE.md`](../CLAUDE.md), which say
 
 Before adding one, check that it is an operator: an operator changes which items flow on, or when. What only changes a callback's answer, such as a rate limit or a running total, is a helper for the callback, not an operator (the maintainer's decision: such helpers are to go under `Laned.utils`, which isn't built yet).
 
-1. `operators/<name>.ts`, with the three levels named after it: `<name>`, `init<Name>` and `run<Name>`. The outer function checks the arguments with `toStatefulCallback` of `operators/statefulCallback.ts` (a callback, which may be a definition: "A callback with state" above) and `asCount` of `operators/utils.ts`, so they throw where they are written.
+1. `operators/<name>.ts`, with the three levels named after it: `<name>`, `init<Name>` and `run<Name>`. The outer function checks the arguments with `toStatefulCallback` of `operators/statefulCallback.ts` (a callback, which may be a definition: "A callback with state" above) and `toCount` of `operators/utils.ts`, so they throw where they are written.
 2. `maxConcurrent: 1` if what it does with an item depends on the items before it. Otherwise what its copies share is declared in `init<Name>` and changed in one go.
 3. It awaits what its callback returns and what it writes, and its type says `Awaited`.
 4. JSDoc on the outer function: what it gives, what it awaits, what it does with several items at once if that differs, `@param`, `@returns`, `@throws` and an `@example` with its real output.
