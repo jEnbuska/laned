@@ -1723,6 +1723,142 @@ describe("batch and takeWhile need their items one at a time", () => {
   });
 });
 
+describe("takeUntil, dropWhile and dropUntil need their items one at a time", () => {
+  const source = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const unevenOperator = (): ICreateOperator<any> =>
+    Laned.map((n: number) => later(n, (n * 7) % 10)); // later items are often quicker than earlier ones
+  const thirdFirstOperator = (): ICreateOperator<any> =>
+    Laned.map((n: number) => later(n, n === 3 ? 1 : 15)); // of the first three items at once, the third is the first to arrive
+
+  describe("takeUntil, after an operator that takes uneven times", () => {
+    test("one item at a time gives the items up to and including the first to match", async () => {
+      const result = Laned(
+        source,
+        unevenOperator(),
+        Laned.takeUntil((n: number) => n === 5),
+      );
+      expect(await result.toArray()).toEqual([1, 2, 3, 4, 5]);
+    });
+
+    test("concurrent 3 in one-per-step gives what one item at a time gives", async () => {
+      const result = Laned(
+        source,
+        unevenOperator(),
+        Laned.takeUntil((n: number) => n === 5),
+        { concurrent: [3, "one-per-step"] },
+      );
+      expect(await result.toArray()).toEqual([1, 2, 3, 4, 5]);
+    });
+
+    test("concurrent 3 in many-per-step gives what one item at a time gives", async () => {
+      const result = Laned(
+        source,
+        unevenOperator(),
+        Laned.takeUntil((n: number) => n === 5),
+        { concurrent: [3, "many-per-step"] },
+      );
+      expect(await result.toArray()).toEqual([1, 2, 3, 4, 5]);
+    });
+
+    test("concurrent 3 in unordered ends with the first item to match that gets to it, and closes the source", async () => {
+      const { source, log } = tracked(range(Infinity));
+      const result = Laned(
+        source,
+        thirdFirstOperator(),
+        Laned.takeUntil((n: number) => n === 3),
+        { concurrent: [3, "unordered"] },
+      );
+      expect(await result.toArray()).toEqual([3]);
+      expect(log.closed).toBe(true);
+    });
+  });
+
+  describe("dropWhile, after an operator that takes uneven times", () => {
+    test("one item at a time gives the first item to fail and the rest", async () => {
+      const result = Laned(
+        source,
+        unevenOperator(),
+        Laned.dropWhile((n: number) => n !== 5),
+      );
+      expect(await result.toArray()).toEqual([5, 6, 7, 8, 9]);
+    });
+
+    test("concurrent 3 in one-per-step gives what one item at a time gives", async () => {
+      const result = Laned(
+        source,
+        unevenOperator(),
+        Laned.dropWhile((n: number) => n !== 5),
+        { concurrent: [3, "one-per-step"] },
+      );
+      expect(await result.toArray()).toEqual([5, 6, 7, 8, 9]);
+    });
+
+    test("concurrent 3 in many-per-step gives what one item at a time gives", async () => {
+      const result = Laned(
+        source,
+        unevenOperator(),
+        Laned.dropWhile((n: number) => n !== 5),
+        { concurrent: [3, "many-per-step"] },
+      );
+      expect(await result.toArray()).toEqual([5, 6, 7, 8, 9]);
+    });
+
+    test("concurrent 3 in unordered starts with the first item to fail that gets to it, and gives every item after it", async () => {
+      const result = Laned(
+        [1, 2, 3, 4, 5, 6],
+        thirdFirstOperator(),
+        Laned.dropWhile((n: number) => n !== 3),
+        { concurrent: [3, "unordered"] },
+      );
+      const items = await result.toArray();
+      expect(items[0]).toBe(3);
+      expect(items.toSorted()).toEqual([1, 2, 3, 4, 5, 6]); // 1 and 2 got to it after 3, so they are given too
+    });
+  });
+
+  describe("dropUntil, after an operator that takes uneven times", () => {
+    test("one item at a time gives the items after the first to match", async () => {
+      const result = Laned(
+        source,
+        unevenOperator(),
+        Laned.dropUntil((n: number) => n === 5),
+      );
+      expect(await result.toArray()).toEqual([6, 7, 8, 9]);
+    });
+
+    test("concurrent 3 in one-per-step gives what one item at a time gives", async () => {
+      const result = Laned(
+        source,
+        unevenOperator(),
+        Laned.dropUntil((n: number) => n === 5),
+        { concurrent: [3, "one-per-step"] },
+      );
+      expect(await result.toArray()).toEqual([6, 7, 8, 9]);
+    });
+
+    test("concurrent 3 in many-per-step gives what one item at a time gives", async () => {
+      const result = Laned(
+        source,
+        unevenOperator(),
+        Laned.dropUntil((n: number) => n === 5),
+        { concurrent: [3, "many-per-step"] },
+      );
+      expect(await result.toArray()).toEqual([6, 7, 8, 9]);
+    });
+
+    test("concurrent 3 in unordered drops the first item to match that gets to it, and gives every item after it", async () => {
+      const result = Laned(
+        [1, 2, 3, 4, 5, 6],
+        thirdFirstOperator(),
+        Laned.dropUntil((n: number) => n === 3),
+        { concurrent: [3, "unordered"] },
+      );
+      const items = await result.toArray();
+      expect(items.toSorted()).toEqual([1, 2, 4, 5, 6]); // 1 and 2 got to it after 3, so they are given too
+    });
+  });
+});
+
 describe("the option", () => {
   const takeOne = Laned.take<number>(1);
 

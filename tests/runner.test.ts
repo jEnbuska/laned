@@ -349,6 +349,68 @@ describe("the runner reads only what the last operator needs", () => {
     expect(log).toEqual({ reads: 3, closed: true });
   });
 
+  test("takeUntil reads up to the item that ends it and no further, and closes the source", async () => {
+    const { source, log } = tracked(range(Infinity));
+    const result = await Laned(
+      source,
+      Laned.takeUntil((n) => n >= 3),
+    ).toArray();
+    expect(result).toEqual([1, 2, 3]);
+    expect(log).toEqual({ reads: 3, closed: true });
+  });
+
+  test("takeUntil reads what a for await that breaks after that item reads", async () => {
+    const native = tracked(range(Infinity));
+    const expected: number[] = [];
+    for await (const n of native.source) {
+      expected.push(n);
+      if (n >= 3) break;
+    }
+    const { source, log } = tracked(range(Infinity));
+    const result = await Laned(
+      source,
+      Laned.takeUntil((n) => n >= 3),
+    ).toArray();
+    expect(result).toEqual(expected);
+    expect(log).toEqual(native.log);
+  });
+
+  test("a takeWhile whose predicate remembers that item reads one item more than takeUntil", async () => {
+    const { source, log } = tracked(range(Infinity));
+    const result = await Laned(
+      source,
+      Laned.takeWhile({
+        init: () => {
+          let ended = false;
+          return (n: number) => {
+            const wasEnded = ended;
+            ended = n >= 3;
+            return !wasEnded;
+          };
+        },
+      }),
+    ).toArray();
+    expect(result).toEqual([1, 2, 3]);
+    expect(log).toEqual({ reads: 4, closed: true });
+  });
+
+  test("dropWhile and dropUntil leave the source open, and read it to its end", async () => {
+    const dropped = tracked(range(5));
+    const afterTwo = await Laned(
+      dropped.source,
+      Laned.dropWhile((n) => n < 3),
+    ).toArray();
+    expect(afterTwo).toEqual([3, 4, 5]);
+    expect(dropped.log).toEqual({ reads: 5, closed: true });
+    const through = tracked(range(5));
+    const afterThree = await Laned(
+      through.source,
+      Laned.dropUntil((n) => n >= 3),
+    ).toArray();
+    expect(afterThree).toEqual([4, 5]);
+    expect(through.log).toEqual({ reads: 5, closed: true });
+  });
+
   test("an operator before the one that stops reads no further", async () => {
     const { source, log } = tracked(range(Infinity));
     const mapped: number[] = [];
