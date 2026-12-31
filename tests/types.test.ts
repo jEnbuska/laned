@@ -867,6 +867,29 @@ describe("a callback passed by name that takes more than the items", () => {
   function ascending(group: number[], next: number): boolean {
     return group.every((n) => n < next);
   }
+  function isTruthy<T>(value: T): boolean {
+    return Boolean(value);
+  }
+  function sameAsFirst<T>(group: T[], next: T): boolean {
+    return group[0] === next;
+  }
+  function assertIsStringOrNumber(
+    value: unknown,
+  ): asserts value is string | number {
+    if (typeof value !== "string" && typeof value !== "number") {
+      throw new TypeError(`neither a string nor a number: ${value}`);
+    }
+  }
+  function assertIsAnswer(text: string): asserts text is "yes" | "no" {
+    if (text !== "yes" && text !== "no") {
+      throw new TypeError(`not an answer: ${text}`);
+    }
+  }
+  function assertIsDefined<T>(value: T): asserts value is NonNullable<T> {
+    if (value === null || value === undefined) {
+      throw new TypeError("not defined");
+    }
+  }
   const isString = (item: unknown): item is string => typeof item === "string";
 
   describe("tap", () => {
@@ -927,6 +950,48 @@ describe("a callback passed by name that takes more than the items", () => {
       expectTypeOf(Laned(["a"], byName)).toEqualTypeOf<
         ILanedPipeline<unknown>
       >();
+    });
+
+    test("an assertion that asserts more than the items, by name, keeps the items' type", () => {
+      const result = Laned(["a"], Laned.tap(assertIsStringOrNumber));
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("an assertion that asserts more than the items, in a definition, keeps the items' type", () => {
+      const result = Laned(
+        ["a"],
+        Laned.tap({ init: () => assertIsStringOrNumber }),
+      );
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("an assertion whose parameter has a type still narrows the items", () => {
+      const byName = Laned(["a"], Laned.tap(assertIsAnswer));
+      expectTypeOf(byName).toEqualTypeOf<ILanedPipeline<"yes" | "no">>();
+      const defined = Laned(["a"], Laned.tap({ init: () => assertIsAnswer }));
+      expectTypeOf(defined).toEqualTypeOf<ILanedPipeline<"yes" | "no">>();
+    });
+
+    test("an assertion whose parameter has a type, kept in a variable, still narrows", () => {
+      const byName = Laned.tap(assertIsAnswer);
+      expectTypeOf(byName).toEqualTypeOf<
+        ICreateOperator<string, "yes" | "no">
+      >();
+      const defined = Laned.tap({ init: () => assertIsAnswer });
+      expectTypeOf(defined).toEqualTypeOf<
+        ICreateOperator<string, "yes" | "no">
+      >();
+      expectTypeOf(Laned(["a"], byName)).toEqualTypeOf<
+        ILanedPipeline<"yes" | "no">
+      >();
+    });
+
+    test("a generic function by name, kept in a variable, is still an operator for any items", () => {
+      const waiting = Laned.tap(later);
+      expectTypeOf(waiting).toExtend<ICreateOperator<string>>();
+      expectTypeOf(waiting).toExtend<ICreateOperator<number>>();
+      const defined = Laned.tap(assertIsDefined);
+      expectTypeOf(defined).toExtend<ICreateOperator<string | null, string>>();
     });
 
     test("one by name that can't take the items is still rejected", () => {
@@ -1044,6 +1109,12 @@ describe("a callback passed by name that takes more than the items", () => {
       expectTypeOf(guard).toEqualTypeOf<ICreateOperator<unknown, string>>();
     });
 
+    test("a generic function by name, kept in a variable, is still an operator for any items", () => {
+      const kept = Laned.filter(isTruthy);
+      expectTypeOf(kept).toExtend<ICreateOperator<string>>();
+      expectTypeOf(kept).toExtend<ICreateOperator<number>>();
+    });
+
     test("a predicate that can't take the items is still rejected", () => {
       Laned(
         ["a"],
@@ -1135,6 +1206,12 @@ describe("a callback passed by name that takes more than the items", () => {
       expectTypeOf(inline).toEqualTypeOf<ICreateOperator<number>>();
       const guard = Laned.takeWhile(isString);
       expectTypeOf(guard).toEqualTypeOf<ICreateOperator<unknown, string>>();
+    });
+
+    test("a generic function by name, kept in a variable, is still an operator for any items", () => {
+      const kept = Laned.takeWhile(isTruthy);
+      expectTypeOf(kept).toExtend<ICreateOperator<string>>();
+      expectTypeOf(kept).toExtend<ICreateOperator<number>>();
     });
 
     test("a predicate that can't take the items is still rejected", () => {
@@ -1233,6 +1310,16 @@ describe("a callback passed by name that takes more than the items", () => {
       >();
       const inline = Laned.batch((group: number[]) => group.length < 2);
       expectTypeOf(inline).toEqualTypeOf<
+        ICreateOperator<number, [number, ...number[]]>
+      >();
+    });
+
+    test("a generic function by name, kept in a variable, is still an operator for any items", () => {
+      const kept = Laned.batch(sameAsFirst);
+      expectTypeOf(kept).toExtend<
+        ICreateOperator<string, [string, ...string[]]>
+      >();
+      expectTypeOf(kept).toExtend<
         ICreateOperator<number, [number, ...number[]]>
       >();
     });
