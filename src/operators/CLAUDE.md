@@ -30,6 +30,7 @@ Rules for `src/operators/`, on top of [`src/CLAUDE.md`](../CLAUDE.md), which say
 
 ## `compose`
 
+- **`compose` is an export of its own, beside `Laned` and `ops`** (the maintainer, 2026-12-31: "maybe move compose to it's own exported member"; decision 50): `import { Laned, ops, compose } from "@jenbuska/laned"`. It is not in `ops.ts`, which lists the operators that take a pipeline's items. It is a constant typed `ILanedCompose` (`overloads.ts`), whose function is named `compose`, so the build keeps that name.
 - **A `compose(…)` is its operators written out** (the maintainer, 2026-12-19: "compose does not need a concurrency number at all but it would be always something the Yielded handles"). It takes only operators: no `concurrent`, and so no order. `compose` keeps the operators it was given (`composedParts` in `operators/compose.ts`), and `splitLanedArgs` in `pipeline/options.ts` puts them in its place, however deep, before anything is created. So no runner or generator ever sees one, nothing in `src/pipeline` or `src/runners` after `splitLanedArgs` knows of it, and what holds for a pipeline's operators holds for those in a compose: the pipeline's `concurrent` and order, the order `batch` and `takeWhile` need, and that the result is what one item at a time gives. It is decision 14 of [`docs/concurrency-decisions.md`](../../docs/concurrency-decisions.md), which undoes a compose's own count and the rules that came with it (decisions 5, 6, 11 and 12).
 
 ## Adding an operator
