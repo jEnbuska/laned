@@ -396,7 +396,7 @@ describe("async work", () => {
     /** A sync source without end that counts how many times it is closed. */
     const closeCountingSource = () => {
       const log = { reads: 0, closes: 0 };
-      const source = {
+      const source: IterableIterator<number, undefined> = {
         next: () => ({ done: false as const, value: ++log.reads }),
         return: () => {
           log.closes++;

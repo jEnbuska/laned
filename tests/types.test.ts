@@ -2135,6 +2135,105 @@ describe("an operator that takes less than the items", () => {
       );
     });
   });
+
+  describe("one that takes as much as the items, or more, is accepted as before", () => {
+    const strings = ["a", "bb"];
+    const toLength: ICreateOperator<unknown, number> = ops.map(
+      (item: unknown) => String(item).length,
+    );
+    function describeItem(item: string | number | null): string {
+      return `${typeof item}: ${item}`;
+    }
+    function count(): ICreateOperator<unknown, number> {
+      return () => ({
+        maxConcurrent: 1,
+        run: async function* () {
+          let index = 0;
+          while (true) {
+            yield { type: "READ" };
+            yield { type: "WRITE", data: index++ };
+          }
+        },
+      });
+    }
+
+    test("a mapper written inline with no types gets the items' type", () => {
+      const result = Laned(
+        mixed,
+        ops.map((item) => {
+          expectTypeOf(item).toEqualTypeOf<number | string | null>();
+          return item;
+        }),
+      );
+      expectTypeOf(result).toEqualTypeOf<
+        ILanedPipeline<number | string | null>
+      >();
+    });
+
+    test("a mapper written inline for strings and numbers, over strings", () => {
+      const result = Laned(
+        strings,
+        ops.map((item: string | number) => String(item)),
+      );
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("a mapper by name for numbers, strings and null, over strings", () => {
+      const result = Laned(strings, ops.map(describeItem));
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("a tap written inline for unknown items keeps the strings", () => {
+      const result = Laned(
+        strings,
+        ops.tap((item: unknown) => void item),
+      );
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("a predicate by name for what has a length keeps the strings", () => {
+      const result = Laned(strings, ops.filter(isLong));
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("an ICreateOperator<string> over strings", () => {
+      const result = Laned(strings, forStrings);
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("an ICreateOperator<unknown, number> over strings", () => {
+      const result = Laned(strings, toLength);
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
+    });
+
+    test("an ICreateOperator<unknown, number> is an ICreateOperator<string, number>", () => {
+      const narrowed: ICreateOperator<string, number> = toLength;
+      expectTypeOf(Laned(strings, narrowed)).toEqualTypeOf<
+        ILanedPipeline<number>
+      >();
+    });
+
+    test("an operator written by hand for unknown items, over strings", () => {
+      const result = Laned(strings, count());
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
+    });
+
+    test("an ILanedOperator<unknown, number> is an ILanedOperator<string, number>", () => {
+      const narrowed: ILanedOperator<string, number> = count()().run();
+      expectTypeOf(narrowed).toEqualTypeOf<ILanedOperator<string, number>>();
+    });
+
+    test("a compose whose first operator is for unknown items, over strings", () => {
+      const result = Laned(
+        strings,
+        compose(
+          toLength,
+          ops.map((length) => length * 2),
+        ),
+      );
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
+    });
+  });
 });
 
 describe("what doesn't type-check", () => {
