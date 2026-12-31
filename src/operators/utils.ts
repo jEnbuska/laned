@@ -33,7 +33,7 @@ export function assertIsCallback(
  * The error messages are the library's own, the same in every engine, and
  * name the method and the value.
  */
-export function asCount(method: string, count: number): number {
+export function toCount(method: string, count: number): number {
   const value: unknown = count;
   if (typeof value === "symbol" || typeof value === "bigint") {
     throw new TypeError(

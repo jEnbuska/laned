@@ -1,4 +1,4 @@
-import { asCount } from "./utils.ts";
+import { toCount } from "./utils.ts";
 import type { ICreateOperator } from "../protocol.ts";
 
 /**
@@ -22,7 +22,7 @@ import type { ICreateOperator } from "../protocol.ts";
  * ```
  */
 export function take<T>(count: number): ICreateOperator<T> {
-  const size = asCount("take", count);
+  const size = toCount("take", count);
   return function initTake() {
     return {
       maxConcurrent: 1, // it counts its items, which one copy does alone
