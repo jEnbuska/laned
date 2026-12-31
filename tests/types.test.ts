@@ -1909,6 +1909,234 @@ describe("a callback passed by name that takes more than the items", () => {
   });
 });
 
+describe("an operator that takes less than the items", () => {
+  // Each of these is an error, as `mixed.map((text: string) => …)` is: an
+  // operator for strings would get the numbers and the null too.
+  const mixed: (number | string | null)[] = [1, "a", null];
+  const unknowns: unknown[] = [1, "a", null];
+  function takesString(value: string): void {
+    void value;
+  }
+  function isLong(value: { length: number }): boolean {
+    return value.length > 1;
+  }
+  function isShort(text: string): boolean {
+    return text.length < 2;
+  }
+  function sameLength(group: string[], next: string): boolean {
+    return group[0]?.length === next.length;
+  }
+  const forStrings: ICreateOperator<string> = ops.map((text: string) => text);
+  function upperCase(): ICreateOperator<string> {
+    return () => ({
+      run: async function* () {
+        while (true) {
+          const text = yield { type: "READ" };
+          yield { type: "WRITE", data: text.toUpperCase() };
+        }
+      },
+    });
+  }
+
+  describe("as natively", () => {
+    test("map with a mapper for strings is refused, and would throw a TypeError", async () => {
+      expect(() =>
+        // @ts-expect-error the items are numbers and null too
+        mixed.map((text: string) => text.toUpperCase()),
+      ).toThrow(TypeError);
+      await expect(
+        Laned(
+          mixed,
+          // @ts-expect-error the items are numbers and null too
+          ops.map((text: string) => text.toUpperCase()),
+        ).toArray(),
+      ).rejects.toThrow(TypeError);
+    });
+
+    test("filter with a predicate for strings is refused", () => {
+      // @ts-expect-error the items are numbers and null too
+      void (() => mixed.filter((text: string) => text.length > 0));
+      Laned(
+        mixed,
+        // @ts-expect-error the items are numbers and null too
+        ops.filter((text: string) => text.length > 0),
+      );
+    });
+
+    test("filter with a predicate by name for what has a length is refused over unknown items", () => {
+      // @ts-expect-error an unknown item may have no length
+      void (() => unknowns.filter(isLong));
+      // @ts-expect-error an unknown item may have no length
+      Laned(unknowns, ops.filter(isLong));
+    });
+
+    test("forEach and tap with a function by name for strings are refused", () => {
+      // @ts-expect-error the items are numbers and null too
+      void (() => mixed.forEach(takesString));
+      // @ts-expect-error the items are numbers and null too
+      Laned(mixed, ops.tap(takesString));
+    });
+
+    test("flatMap with a mapper for strings is refused", () => {
+      // @ts-expect-error the items are numbers and null too
+      void (() => mixed.flatMap((text: string) => [text]));
+      Laned(
+        mixed,
+        // @ts-expect-error the items are numbers and null too
+        ops.flatMap((text: string) => [text]),
+      );
+    });
+  });
+
+  describe("a callback written inline with a type on its parameter", () => {
+    test("takeWhile with a predicate for strings is refused", () => {
+      Laned(
+        mixed,
+        // @ts-expect-error the items are numbers and null too
+        ops.takeWhile((text: string) => text.length > 0),
+      );
+    });
+
+    test("takeUntil with a predicate for strings is refused", () => {
+      Laned(
+        mixed,
+        // @ts-expect-error the items are numbers and null too
+        ops.takeUntil((text: string) => text.length > 0),
+      );
+    });
+
+    test("dropWhile with a predicate for strings is refused", () => {
+      Laned(
+        mixed,
+        // @ts-expect-error the items are numbers and null too
+        ops.dropWhile((text: string) => text.length > 0),
+      );
+    });
+
+    test("dropUntil with a predicate for strings is refused", () => {
+      Laned(
+        mixed,
+        // @ts-expect-error the items are numbers and null too
+        ops.dropUntil((text: string) => text.length > 0),
+      );
+    });
+
+    test("batch with a predicate for strings is refused", () => {
+      Laned(
+        mixed,
+        // @ts-expect-error the items are numbers and null too
+        ops.batch(
+          (group: string[], next: string) => group.length < next.length,
+        ),
+      );
+    });
+
+    test("mapPairwise with a mapper for strings is refused", () => {
+      Laned(
+        mixed,
+        // @ts-expect-error the items are numbers and null too
+        ops.mapPairwise((previous: string, next: string) => previous + next),
+      );
+    });
+
+    test("map after a step that gives strings and null is refused", () => {
+      Laned(
+        ["a", "bb"],
+        ops.map((text) => (text.length > 1 ? text : null)),
+        // @ts-expect-error the step before gives null too
+        ops.map((text: string) => text.toUpperCase()),
+      );
+    });
+
+    test("map is refused with the pipeline's options after it too", () => {
+      Laned(
+        mixed,
+        // @ts-expect-error the items are numbers and null too
+        ops.map((text: string) => text.toUpperCase()),
+        { concurrent: 2 },
+      );
+    });
+  });
+
+  describe("a callback passed by name", () => {
+    test("map with a mapper for strings is refused", () => {
+      // @ts-expect-error the items are numbers and null too
+      Laned(mixed, ops.map(isShort));
+    });
+
+    test("filter with a predicate for strings is refused", () => {
+      // @ts-expect-error the items are numbers and null too
+      Laned(mixed, ops.filter(isShort));
+    });
+
+    test("takeWhile with a predicate for strings is refused", () => {
+      // @ts-expect-error the items are numbers and null too
+      Laned(mixed, ops.takeWhile(isShort));
+    });
+
+    test("batch with a predicate for strings is refused", () => {
+      // @ts-expect-error the items are numbers and null too
+      Laned(mixed, ops.batch(sameLength));
+    });
+  });
+
+  describe("a definition", () => {
+    test("filter with a definition whose predicate is for strings is refused", () => {
+      Laned(
+        mixed,
+        // @ts-expect-error the items are numbers and null too
+        ops.filter({ init: () => (text: string) => text.length > 0 }),
+      );
+    });
+
+    test("tap with a definition whose callback is a function by name for strings is refused", () => {
+      // @ts-expect-error the items are numbers and null too
+      Laned(mixed, ops.tap({ init: () => takesString }));
+    });
+  });
+
+  describe("an operator kept in a variable, written by hand or composed", () => {
+    test("an ICreateOperator<string> is refused over numbers, strings and null", () => {
+      // @ts-expect-error the items are numbers and null too
+      Laned(mixed, forStrings);
+    });
+
+    test("an ICreateOperator<string> is no ICreateOperator<string | number>", () => {
+      // @ts-expect-error it would be given numbers too
+      const widened: ICreateOperator<string | number> = forStrings;
+      void widened;
+    });
+
+    test("an operator written by hand for strings is refused", () => {
+      // @ts-expect-error the items are numbers and null too
+      Laned(mixed, upperCase());
+    });
+
+    test("an ILanedOperator<string> is no ILanedOperator<string | number>", () => {
+      const generator = upperCase()().run();
+      // @ts-expect-error it would be given numbers too
+      const widened: ILanedOperator<string | number> = generator;
+      void widened;
+    });
+
+    test("a compose whose first operator is for strings is refused", () => {
+      Laned(
+        mixed,
+        // @ts-expect-error the items are numbers and null too
+        compose(ops.map((text: string) => text.toUpperCase())),
+      );
+    });
+
+    test("an operator that gives null too is refused inside a compose, before one for strings", () => {
+      compose(
+        // @ts-expect-error the operator after it takes strings only: in a compose TypeScript reports it here
+        ops.map((text: string) => (text.length > 1 ? text : null)),
+        ops.map((text: string) => text.toUpperCase()),
+      );
+    });
+  });
+});
+
 describe("what doesn't type-check", () => {
   test("an operator that doesn't take what the one before it gives", () => {
     Laned(
