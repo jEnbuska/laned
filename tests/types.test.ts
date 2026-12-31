@@ -970,6 +970,18 @@ describe("a callback passed by name that takes more than the items", () => {
     }
   }
   const isString = (item: unknown): item is string => typeof item === "string";
+  function isStringOrNumber(value: unknown): value is string | number {
+    return typeof value === "string" || typeof value === "number";
+  }
+  function isSized(value: unknown): value is Sized {
+    return typeof value === "string" || Array.isArray(value);
+  }
+  function isAnswer(text: string): text is "yes" | "no" {
+    return text === "yes" || text === "no";
+  }
+  function isDefined<T>(value: T): value is NonNullable<T> {
+    return value !== null && value !== undefined;
+  }
   function collecting(): IStatefulCallback<(next: unknown) => void> {
     return {
       init: () => {
@@ -1204,6 +1216,144 @@ describe("a callback passed by name that takes more than the items", () => {
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
+    test("a type guard of more than the items, by name, keeps the items' type, as natively", () => {
+      const native = ["a", "b"].filter(isStringOrNumber);
+      expectTypeOf(native).toEqualTypeOf<string[]>();
+      const helper = ["a", "b"].values().filter(isStringOrNumber).toArray();
+      expectTypeOf(helper).toEqualTypeOf<string[]>();
+      const result = Laned(["a", "b"], ops.filter(isStringOrNumber));
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("a type guard of more than the items, in a definition, keeps the items' type", () => {
+      const result = Laned(
+        ["a", "b"],
+        ops.filter({ init: () => isStringOrNumber }),
+      );
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("a type guard written inline, with a type on its parameter, of more than the items keeps the items' type", () => {
+      const result = Laned(
+        ["a", "b"],
+        ops.filter(
+          (item: unknown): item is string | number => typeof item !== "object",
+        ),
+      );
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("a type guard of an object type that strings fit, by name, keeps the items' type, as natively", () => {
+      const native = ["a", "b"].filter(isSized);
+      expectTypeOf(native).toEqualTypeOf<string[]>();
+      const result = Laned(["a", "b"], ops.filter(isSized));
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("a type guard of more than a part of the items, by name, takes no type away and adds none, as natively", () => {
+      const native = ["a", null].filter(isStringOrNumber);
+      expectTypeOf(native).toEqualTypeOf<(string | null)[]>();
+      const result = Laned(["a", null], ops.filter(isStringOrNumber));
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string | null>>();
+    });
+
+    test("a type guard of more than a part of the items, in a definition, takes no type away and adds none", () => {
+      const result = Laned(
+        ["a", null],
+        ops.filter({ init: () => isStringOrNumber }),
+      );
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string | null>>();
+    });
+
+    test("the operator after a type guard of more than the items, by name, reads the items' type, with no annotation", () => {
+      const result = Laned(
+        ["a", "b"],
+        ops.filter(isStringOrNumber),
+        ops.map((text) => text.toUpperCase()),
+      );
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("the operator after a type guard of more than the items, in a definition, reads the items' type, with no annotation", () => {
+      const result = Laned(
+        ["a", "b"],
+        ops.filter({ init: () => isStringOrNumber }),
+        ops.map((text) => text.toUpperCase()),
+      );
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("a type guard of more than the items, in a compose, keeps the items' type", () => {
+      const result = Laned(
+        ["a", "b"],
+        compose(
+          ops.filter(isStringOrNumber),
+          ops.map((text) => text.toUpperCase()),
+        ),
+      );
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("a type guard of more than the items, after another operator, keeps the items' type", () => {
+      const result = Laned(
+        ["a", "b"],
+        ops.map((text) => text.toUpperCase()),
+        ops.filter(isStringOrNumber),
+      );
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("a type guard of some of the items' types, and of more, still narrows to those it guards, as natively", () => {
+      const native = [1, "a", null].filter(isStringOrNumber);
+      expectTypeOf(native).toEqualTypeOf<(string | number)[]>();
+      const byName = Laned([1, "a", null], ops.filter(isStringOrNumber));
+      expectTypeOf(byName).toEqualTypeOf<ILanedPipeline<string | number>>();
+      const defined = Laned(
+        [1, "a", null],
+        ops.filter({ init: () => isStringOrNumber }),
+      );
+      expectTypeOf(defined).toEqualTypeOf<ILanedPipeline<string | number>>();
+    });
+
+    test("a type guard whose parameter has the items' type still narrows them", () => {
+      const byName = Laned(["yes", "maybe"], ops.filter(isAnswer));
+      expectTypeOf(byName).toEqualTypeOf<ILanedPipeline<"yes" | "no">>();
+      const defined = Laned(
+        ["yes", "maybe"],
+        ops.filter({ init: () => isAnswer }),
+      );
+      expectTypeOf(defined).toEqualTypeOf<ILanedPipeline<"yes" | "no">>();
+    });
+
+    test("a generic type guard by name still narrows the items", () => {
+      const byName = Laned([1, "a", null], ops.filter(isDefined));
+      expectTypeOf(byName).toEqualTypeOf<ILanedPipeline<string | number>>();
+      const defined = Laned(
+        [1, "a", null],
+        ops.filter({ init: () => isDefined }),
+      );
+      expectTypeOf(defined).toEqualTypeOf<ILanedPipeline<string | number>>();
+    });
+
+    test("over a source of unknown, a type guard by name still narrows the items", () => {
+      const unknowns: unknown[] = [1, "a", null];
+      const result = Laned(unknowns, ops.filter(isStringOrNumber));
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string | number>>();
+    });
+
+    test("a type guard kept in a variable still takes its types from the guard", () => {
+      const wide = ops.filter(isStringOrNumber);
+      expectTypeOf(wide).toEqualTypeOf<
+        ICreateOperator<unknown, string | number>
+      >();
+      const typed = ops.filter(isAnswer);
+      expectTypeOf(typed).toEqualTypeOf<
+        ICreateOperator<string, "yes" | "no">
+      >();
+      const generic = ops.filter(isDefined);
+      expectTypeOf(generic).toExtend<ICreateOperator<string | null, string>>();
+    });
+
     test("a predicate written inline still gets the items' type", () => {
       const sync = Laned(
         [{ id: 1 }],
@@ -1314,6 +1464,134 @@ describe("a callback passed by name that takes more than the items", () => {
     test("a type guard passed by name still narrows the items", () => {
       const result = Laned([1, "a", null], ops.takeWhile(isString));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("a type guard of more than the items, by name, keeps the items' type", () => {
+      const result = Laned(["a", "b"], ops.takeWhile(isStringOrNumber));
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("a type guard of more than the items, in a definition, keeps the items' type", () => {
+      const result = Laned(
+        ["a", "b"],
+        ops.takeWhile({ init: () => isStringOrNumber }),
+      );
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("a type guard written inline, with a type on its parameter, of more than the items keeps the items' type", () => {
+      const result = Laned(
+        ["a", "b"],
+        ops.takeWhile(
+          (item: unknown): item is string | number => typeof item !== "object",
+        ),
+      );
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("a type guard of an object type that strings fit, by name, keeps the items' type", () => {
+      const result = Laned(["a", "b"], ops.takeWhile(isSized));
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("a type guard of more than a part of the items, by name, takes no type away and adds none", () => {
+      const result = Laned(["a", null], ops.takeWhile(isStringOrNumber));
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string | null>>();
+    });
+
+    test("a type guard of more than a part of the items, in a definition, takes no type away and adds none", () => {
+      const result = Laned(
+        ["a", null],
+        ops.takeWhile({ init: () => isStringOrNumber }),
+      );
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string | null>>();
+    });
+
+    test("the operator after a type guard of more than the items, by name, reads the items' type, with no annotation", () => {
+      const result = Laned(
+        ["a", "b"],
+        ops.takeWhile(isStringOrNumber),
+        ops.map((text) => text.toUpperCase()),
+      );
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("the operator after a type guard of more than the items, in a definition, reads the items' type, with no annotation", () => {
+      const result = Laned(
+        ["a", "b"],
+        ops.takeWhile({ init: () => isStringOrNumber }),
+        ops.map((text) => text.toUpperCase()),
+      );
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("a type guard of more than the items, in a compose, keeps the items' type", () => {
+      const result = Laned(
+        ["a", "b"],
+        compose(
+          ops.takeWhile(isStringOrNumber),
+          ops.map((text) => text.toUpperCase()),
+        ),
+      );
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("a type guard of more than the items, after another operator, keeps the items' type", () => {
+      const result = Laned(
+        ["a", "b"],
+        ops.map((text) => text.toUpperCase()),
+        ops.takeWhile(isStringOrNumber),
+      );
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("a type guard of some of the items' types, and of more, still narrows to those it guards", () => {
+      const byName = Laned([1, "a", null], ops.takeWhile(isStringOrNumber));
+      expectTypeOf(byName).toEqualTypeOf<ILanedPipeline<string | number>>();
+      const defined = Laned(
+        [1, "a", null],
+        ops.takeWhile({ init: () => isStringOrNumber }),
+      );
+      expectTypeOf(defined).toEqualTypeOf<ILanedPipeline<string | number>>();
+    });
+
+    test("a type guard whose parameter has the items' type still narrows them", () => {
+      const byName = Laned(["yes", "maybe"], ops.takeWhile(isAnswer));
+      expectTypeOf(byName).toEqualTypeOf<ILanedPipeline<"yes" | "no">>();
+      const defined = Laned(
+        ["yes", "maybe"],
+        ops.takeWhile({ init: () => isAnswer }),
+      );
+      expectTypeOf(defined).toEqualTypeOf<ILanedPipeline<"yes" | "no">>();
+    });
+
+    test("a generic type guard by name still narrows the items", () => {
+      const byName = Laned([1, "a", null], ops.takeWhile(isDefined));
+      expectTypeOf(byName).toEqualTypeOf<ILanedPipeline<string | number>>();
+      const defined = Laned(
+        [1, "a", null],
+        ops.takeWhile({ init: () => isDefined }),
+      );
+      expectTypeOf(defined).toEqualTypeOf<ILanedPipeline<string | number>>();
+    });
+
+    test("over a source of unknown, a type guard by name still narrows the items", () => {
+      const unknowns: unknown[] = [1, "a", null];
+      const result = Laned(unknowns, ops.takeWhile(isStringOrNumber));
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string | number>>();
+    });
+
+    test("a type guard kept in a variable still takes its types from the guard", () => {
+      const wide = ops.takeWhile(isStringOrNumber);
+      expectTypeOf(wide).toEqualTypeOf<
+        ICreateOperator<unknown, string | number>
+      >();
+      const typed = ops.takeWhile(isAnswer);
+      expectTypeOf(typed).toEqualTypeOf<
+        ICreateOperator<string, "yes" | "no">
+      >();
+      const generic = ops.takeWhile(isDefined);
+      expectTypeOf(generic).toExtend<ICreateOperator<string | null, string>>();
     });
 
     test("a predicate written inline still gets the items' type", () => {
