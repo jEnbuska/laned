@@ -426,7 +426,7 @@ await doubled().first();
 | ---------------------- | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
 | `map(mapper)`          | what `mapper(item, index)` returns                                                  | `map((n) => n * 2)` over `[1, 2]` gives `2, 4`                       |
 | `filter(predicate)`    | the items `predicate(item, index)` is truthy for; a type guard narrows the type     | `filter((n) => n > 1)` over `[1, 2]` gives `2`                       |
-| `tap(callback)`        | every item unchanged, after calling `callback(item, index)`                         | `tap(console.log)`                                                   |
+| `tap(callback)`        | every item unchanged, after `callback(item, index)`; an assertion narrows the type  | `tap(console.log)`                                                   |
 | `take(count)`          | the first `count` items, then closes the source                                     | `take(2)` over `[1, 2, 3]` gives `1, 2`                              |
 | `takeWhile(predicate)` | items until `predicate(item, index)` is falsy, then closes the source               | `takeWhile((n) => n < 3)` over `[1, 2, 3, 1]` gives `1, 2`           |
 | `drop(count)`          | every item after the first `count`                                                  | `drop(1)` over `[1, 2, 3]` gives `2, 3`                              |
@@ -439,6 +439,7 @@ await doubled().first();
 
 Every one is a function on `Laned`: `Laned.map(mapper)`, `Laned.take(count)`.
 
+- A type guard in `filter` and an assertion function in `tap` narrow the items' type for the operators after them: `tap(assertIsString)` gives strings on, and rejects the pipeline with what `assertIsString` throws for an item that is none. An `async` callback can't be an assertion function, and an `asserts item` with no type narrows nothing.
 - A count that isn't a number from 0 up throws a `RangeError`, and a callback that is neither a function nor an object with an `init` function ([A callback that remembers](#a-callback-that-remembers)) a `TypeError`, at once.
 - `flatMap`'s mapper must return an iterable or an iterator, sync or async, or a `Promise` of one: an array, a generator and an async generator all do. Every `Promise` on the way is awaited. A string or a plain value rejects with a `TypeError`.
 
