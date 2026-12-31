@@ -24,7 +24,7 @@ Take `Laned([1, 2, 3], Laned.map(double), Laned.take(2), { concurrent: 2 }).toAr
 - `Laned.ts`: the `Laned` function, with the list of operators.
 - `overloads.ts`: the typed signatures, for up to 30 operators. Its header says why they are overloads and why the longest comes first. Its lines are very long: search it, don't read it whole.
 - `types.ts`: the public types of the source, the options and the pipeline with its resolvers.
-- `protocol.ts`: what an operator is, and the two messages its generator yields.
+- `protocol.ts`: what an operator is, the two messages its generator yields, and the range of a count of things that run at once (`assertIsConcurrentCount`), which an operator's `maxConcurrent`, a callback's and the `concurrent` option share.
 - `pipeline/`: starting a pipeline, the loop, the jobs, closing, errors and aborts. Its rules are in [`pipeline/CLAUDE.md`](pipeline/CLAUDE.md).
 - `runners/`: one runner for each order, and the one for a count of 1. Its rules are in [`runners/CLAUDE.md`](runners/CLAUDE.md).
 - `operators/`: one file per operator, `compose`, and what an operator's callback may be (`statefulCallback.ts`). Writing one is in [`operators/CLAUDE.md`](operators/CLAUDE.md).

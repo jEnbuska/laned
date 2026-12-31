@@ -6,7 +6,7 @@
 // the plain callback's first, a helper written inline, as in
 // `map(scan((sum, n) => sum + n, 0))`, gets no types from the source.
 import { assertIsCallback } from "./utils.ts";
-import { assertIsConcurrentCount } from "../pipeline/options.ts";
+import { assertIsConcurrentCount } from "../protocol.ts";
 
 /**
  * A callback with state, for an operator that takes a callback: `map`,
