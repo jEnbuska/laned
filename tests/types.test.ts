@@ -1,6 +1,8 @@
 import { describe, expect, expectTypeOf, test } from "vitest";
 import {
   Laned,
+  ops,
+  compose,
   type ICreateOperator,
   type ILaned,
   type ILanedPipeline,
@@ -41,7 +43,7 @@ describe("the source", () => {
     expectTypeOf(
       Laned(
         asyncNumbers(),
-        Laned.map((n) => n.toFixed()),
+        ops.map((n) => n.toFixed()),
       ).toArray(),
     ).toEqualTypeOf<Promise<string[]>>();
   });
@@ -51,10 +53,10 @@ describe("operators", () => {
   test("each callback gets what the operator before it gives", () => {
     const result = Laned(
       [1, 2, 3],
-      Laned.map((n) => n * 2),
-      Laned.filter((n) => n > 2),
-      Laned.take(2),
-      Laned.map((n, index) => `${index}:${n.toFixed(1)}`),
+      ops.map((n) => n * 2),
+      ops.filter((n) => n > 2),
+      ops.take(2),
+      ops.map((n, index) => `${index}:${n.toFixed(1)}`),
     );
     expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
   });
@@ -62,17 +64,17 @@ describe("operators", () => {
   test("a mapper's Promise<T> gives T", () => {
     const result = Laned(
       [1, 2],
-      Laned.map((n) => Promise.resolve(n)),
+      ops.map((n) => Promise.resolve(n)),
     );
     expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
     const either = Laned(
       [1, 2],
-      Laned.map((n) => (n > 1 ? n : Promise.resolve(String(n)))),
+      ops.map((n) => (n > 1 ? n : Promise.resolve(String(n)))),
     );
     expectTypeOf(either).toEqualTypeOf<ILanedPipeline<number | string>>();
     const pairs = Laned(
       [1, 2],
-      Laned.mapPairwise(async (a, b) => a < b),
+      ops.mapPairwise(async (a, b) => a < b),
     );
     expectTypeOf(pairs).toEqualTypeOf<ILanedPipeline<boolean>>();
   });
@@ -80,29 +82,29 @@ describe("operators", () => {
   test("flatMap gives T for a Promise of its items, and for items that are one", () => {
     const promised = Laned(
       [1, 2],
-      Laned.flatMap(async (n) => [String(n)]),
+      ops.flatMap(async (n) => [String(n)]),
     );
     expectTypeOf(promised).toEqualTypeOf<ILanedPipeline<string>>();
     const items = Laned(
       [1, 2],
-      Laned.flatMap((n) => [Promise.resolve(n)]),
+      ops.flatMap((n) => [Promise.resolve(n)]),
     );
     expectTypeOf(items).toEqualTypeOf<ILanedPipeline<number>>();
-    const flat = Laned([[Promise.resolve(1)]], Laned.flat());
+    const flat = Laned([[Promise.resolve(1)]], ops.flat());
     expectTypeOf(flat).toEqualTypeOf<ILanedPipeline<number>>();
   });
 
   test("flatMap gives T for async iterables and iterators, with every Promise awaited", () => {
     const generated = Laned(
       [1, 2],
-      Laned.flatMap(async function* (n) {
+      ops.flatMap(async function* (n) {
         yield String(n);
       }),
     );
     expectTypeOf(generated).toEqualTypeOf<ILanedPipeline<string>>();
     const promised = Laned(
       [1, 2],
-      Laned.flatMap(async (n) =>
+      ops.flatMap(async (n) =>
         (async function* () {
           yield n;
         })(),
@@ -110,11 +112,11 @@ describe("operators", () => {
     );
     expectTypeOf(promised).toEqualTypeOf<ILanedPipeline<number>>();
     const iterable = {} as AsyncIterable<Promise<Promise<string>>>;
-    expectTypeOf(Laned.flatMap((_n: number) => iterable)).toEqualTypeOf<
+    expectTypeOf(ops.flatMap((_n: number) => iterable)).toEqualTypeOf<
       ICreateOperator<number, string>
     >();
     const iterator = {} as AsyncIterator<Promise<boolean>>;
-    expectTypeOf(Laned.flatMap(async (_n: number) => iterator)).toEqualTypeOf<
+    expectTypeOf(ops.flatMap(async (_n: number) => iterator)).toEqualTypeOf<
       ICreateOperator<number, boolean>
     >();
   });
@@ -122,8 +124,8 @@ describe("operators", () => {
   test("the operator after a Promise<T> gets T, and its callback needs no annotation", () => {
     const result = Laned(
       [1, 2],
-      Laned.map((n) => Promise.resolve(String(n))),
-      Laned.map((text) => text.length),
+      ops.map((n) => Promise.resolve(String(n))),
+      ops.map((text) => text.length),
     );
     expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
   });
@@ -131,17 +133,17 @@ describe("operators", () => {
   test("a source's Promise<T> gives T", () => {
     const result = Laned([Promise.resolve(1), 2]);
     expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
-    const taken = Laned([Promise.resolve("a")], Laned.take(1));
+    const taken = Laned([Promise.resolve("a")], ops.take(1));
     expectTypeOf(taken).toEqualTypeOf<ILanedPipeline<string>>();
   });
 
   test("filter and tap take an async callback, and give the item's type", () => {
     const result = Laned(
       ["a"],
-      Laned.filter(async (text) => text.length > 0),
-      Laned.tap(async (text) => text.trim()),
-      Laned.take(1),
-      Laned.map((text) => text.length),
+      ops.filter(async (text) => text.length > 0),
+      ops.tap(async (text) => text.trim()),
+      ops.take(1),
+      ops.map((text) => text.length),
     );
     expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
   });
@@ -149,31 +151,31 @@ describe("operators", () => {
   test("a type guard narrows the items", () => {
     const result = Laned(
       [1, "a", null],
-      Laned.filter((item): item is string => typeof item === "string"),
+      ops.filter((item): item is string => typeof item === "string"),
     );
     expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
   });
 
   test("the operators that change the items' type", () => {
-    expectTypeOf(Laned([[1, 2], [3]], Laned.flat())).toEqualTypeOf<
+    expectTypeOf(Laned([[1, 2], [3]], ops.flat())).toEqualTypeOf<
       ILanedPipeline<number>
     >();
     expectTypeOf(
       Laned(
         [1, 2],
-        Laned.flatMap((n) => [String(n)]),
+        ops.flatMap((n) => [String(n)]),
       ),
     ).toEqualTypeOf<ILanedPipeline<string>>();
     expectTypeOf(
       Laned(
         [1, 2],
-        Laned.mapPairwise((previous, next) => previous + next > 2),
+        ops.mapPairwise((previous, next) => previous + next > 2),
       ),
     ).toEqualTypeOf<ILanedPipeline<boolean>>();
     expectTypeOf(
       Laned(
         [1, 2],
-        Laned.batch((acc) => acc.length < 2),
+        ops.batch((acc) => acc.length < 2),
       ),
     ).toEqualTypeOf<ILanedPipeline<[number, ...number[]]>>();
   });
@@ -181,35 +183,35 @@ describe("operators", () => {
   test("the operators that keep the items' type", () => {
     const result = Laned(
       ["a", "b"],
-      Laned.drop(1),
-      Laned.dropLast(1),
-      Laned.takeWhile((text) => text.length > 0),
-      Laned.takeUntil((text) => text.length > 9),
-      Laned.dropWhile((text) => text.length > 9),
-      Laned.dropUntil((text) => text.length > 0),
-      Laned.tap((text) => text.toUpperCase()),
+      ops.drop(1),
+      ops.dropLast(1),
+      ops.takeWhile((text) => text.length > 0),
+      ops.takeUntil((text) => text.length > 9),
+      ops.dropWhile((text) => text.length > 9),
+      ops.dropUntil((text) => text.length > 0),
+      ops.tap((text) => text.toUpperCase()),
     );
     expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
   });
 
   test("an operator kept in a variable takes its type from its callback", () => {
-    const toText = Laned.map((n: number) => String(n));
+    const toText = ops.map((n: number) => String(n));
     expectTypeOf(toText).toEqualTypeOf<ICreateOperator<number, string>>();
     expectTypeOf(Laned([1], toText)).toEqualTypeOf<ILanedPipeline<string>>();
   });
 
   test("map's type has what its mapper resolves to, which the next one reads", () => {
-    const load = Laned.map(async (n: number) => String(n));
+    const load = ops.map(async (n: number) => String(n));
     expectTypeOf(load).toEqualTypeOf<ICreateOperator<number, string>>();
     const result = Laned(
       [1],
       load,
-      Laned.tap((text) => expectTypeOf(text).toEqualTypeOf<string>()),
+      ops.tap((text) => expectTypeOf(text).toEqualTypeOf<string>()),
     );
     expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     // The last one's too, for the pipeline's items and for a composed one.
     expectTypeOf(Laned([1], load)).toEqualTypeOf<ILanedPipeline<string>>();
-    const block = Laned.compose(load);
+    const block = compose(load);
     expectTypeOf(block).toEqualTypeOf<ICreateOperator<number, string>>();
     expectTypeOf(Laned([1], block, { concurrent: 2 })).toEqualTypeOf<
       ILanedPipeline<string>
@@ -217,7 +219,7 @@ describe("operators", () => {
   });
 
   test("thirty operators, with the options after them", () => {
-    const increment = () => Laned.map((n: number) => n + 1);
+    const increment = () => ops.map((n: number) => n + 1);
     const result = Laned(
       [1],
       ...([
@@ -244,16 +246,16 @@ describe("operators", () => {
         increment(),
         increment(),
       ] as const),
-      Laned.map((n) => n + 1),
-      Laned.map((n) => n + 1),
-      Laned.map((n) => n + 1),
-      Laned.map((n) => n + 1),
-      Laned.map((n) => n + 1),
-      Laned.map((n) => n + 1),
-      Laned.map((n) => n + 1),
-      Laned.map((n) => n + 1),
-      Laned.map((n) => n + 1),
-      Laned.map((n) => String(n)),
+      ops.map((n) => n + 1),
+      ops.map((n) => n + 1),
+      ops.map((n) => n + 1),
+      ops.map((n) => n + 1),
+      ops.map((n) => n + 1),
+      ops.map((n) => n + 1),
+      ops.map((n) => n + 1),
+      ops.map((n) => n + 1),
+      ops.map((n) => n + 1),
+      ops.map((n) => String(n)),
       { signal },
     );
     expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
@@ -266,7 +268,78 @@ describe("the exported types", () => {
     const pipe: ILaned = Laned;
     const pipeline: ILanedPipeline<number> = pipe([1]);
     expectTypeOf(pipeline.toArray()).toEqualTypeOf<Promise<number[]>>();
-    expectTypeOf(pipe.take).toEqualTypeOf(Laned.take);
+  });
+});
+
+describe("the exports: Laned, ops and compose", () => {
+  test("ops has the operators that take a pipeline's items, and nothing else", () => {
+    expect(Object.keys(ops).sort()).toEqual([
+      "batch",
+      "drop",
+      "dropLast",
+      "dropUntil",
+      "dropWhile",
+      "filter",
+      "flat",
+      "flatMap",
+      "map",
+      "mapPairwise",
+      "take",
+      "takeUntil",
+      "takeWhile",
+      "tap",
+    ]);
+  });
+
+  test("an operator of ops is what a pipeline takes", async () => {
+    const double = ops.map((n: number) => n * 2);
+    expectTypeOf(double).toEqualTypeOf<ICreateOperator<number, number>>();
+    expect(await Laned([1, 2], double).toArray()).toEqual([2, 4]);
+  });
+
+  test("compose is an export of its own, and not an operator of ops", async () => {
+    const doubleTwice = compose(
+      ops.map((n: number) => n * 2),
+      ops.map((n) => n * 2),
+    );
+    expectTypeOf(doubleTwice).toEqualTypeOf<ICreateOperator<number, number>>();
+    expect(await Laned([1, 2], doubleTwice).toArray()).toEqual([4, 8]);
+    expectTypeOf(ops).not.toHaveProperty("compose");
+    expect("compose" in ops).toBe(false);
+  });
+
+  test("Laned is the function alone, with no operator on it", () => {
+    expect(Object.keys(Laned)).toEqual([]);
+    expectTypeOf(Laned).not.toHaveProperty("map");
+    expect("map" in Laned).toBe(false);
+    expectTypeOf(Laned).not.toHaveProperty("filter");
+    expect("filter" in Laned).toBe(false);
+    expectTypeOf(Laned).not.toHaveProperty("tap");
+    expect("tap" in Laned).toBe(false);
+    expectTypeOf(Laned).not.toHaveProperty("take");
+    expect("take" in Laned).toBe(false);
+    expectTypeOf(Laned).not.toHaveProperty("takeWhile");
+    expect("takeWhile" in Laned).toBe(false);
+    expectTypeOf(Laned).not.toHaveProperty("takeUntil");
+    expect("takeUntil" in Laned).toBe(false);
+    expectTypeOf(Laned).not.toHaveProperty("drop");
+    expect("drop" in Laned).toBe(false);
+    expectTypeOf(Laned).not.toHaveProperty("dropWhile");
+    expect("dropWhile" in Laned).toBe(false);
+    expectTypeOf(Laned).not.toHaveProperty("dropUntil");
+    expect("dropUntil" in Laned).toBe(false);
+    expectTypeOf(Laned).not.toHaveProperty("dropLast");
+    expect("dropLast" in Laned).toBe(false);
+    expectTypeOf(Laned).not.toHaveProperty("flat");
+    expect("flat" in Laned).toBe(false);
+    expectTypeOf(Laned).not.toHaveProperty("flatMap");
+    expect("flatMap" in Laned).toBe(false);
+    expectTypeOf(Laned).not.toHaveProperty("mapPairwise");
+    expect("mapPairwise" in Laned).toBe(false);
+    expectTypeOf(Laned).not.toHaveProperty("batch");
+    expect("batch" in Laned).toBe(false);
+    expectTypeOf(Laned).not.toHaveProperty("compose");
+    expect("compose" in Laned).toBe(false);
   });
 });
 
@@ -274,20 +347,20 @@ describe("compose", () => {
   test("its operators get their types from the pipeline around it", () => {
     const result = Laned(
       ["a", "b"],
-      Laned.map((url) => url.trim()),
-      Laned.compose(
-        Laned.map((url) => load(url)),
-        Laned.filter((response) => response.ok),
-        Laned.map((response) => response.size),
+      ops.map((url) => url.trim()),
+      compose(
+        ops.map((url) => load(url)),
+        ops.filter((response) => response.ok),
+        ops.map((response) => response.size),
       ),
-      Laned.map((size) => size / 1024),
+      ops.map((size) => size / 1024),
       { concurrent: 2 },
     );
     expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
   });
 
   test("a block of operators that give no Promise keeps its types", () => {
-    const result = Laned([1], Laned.compose(Laned.map((n) => String(n))), {
+    const result = Laned([1], compose(ops.map((n) => String(n))), {
       concurrent: 2,
     });
     expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
@@ -295,9 +368,9 @@ describe("compose", () => {
 
   test("needs an operator", async () => {
     // @ts-expect-error nothing to compose
-    const empty: ICreateOperator<number> = Laned.compose();
+    const empty: ICreateOperator<number> = compose();
     // @ts-expect-error nothing to compose
-    const idle: ICreateOperator<number> = Laned.compose();
+    const idle: ICreateOperator<number> = compose();
     // They still give the items on, as a pipeline with no operators does.
     expect(
       await Laned([1, 2], empty, idle, { concurrent: 2 }).toArray(),
@@ -305,9 +378,9 @@ describe("compose", () => {
   });
 
   test("takes what its first operator takes and gives what its last one gives", () => {
-    const block = Laned.compose(
-      Laned.map(load),
-      Laned.map((response) => response.size),
+    const block = compose(
+      ops.map(load),
+      ops.map((response) => response.size),
     );
     expectTypeOf(block).toEqualTypeOf<ICreateOperator<string, number>>();
     expectTypeOf(Laned(["a"], block, { concurrent: 2 })).toEqualTypeOf<
@@ -318,17 +391,17 @@ describe("compose", () => {
   });
 
   test("takes no options: they are the pipeline's", () => {
-    const block = Laned.compose(
-      Laned.map((n: number) => String(n)),
-      Laned.map((text) => text.length > 1),
+    const block = compose(
+      ops.map((n: number) => String(n)),
+      ops.map((text) => text.length > 1),
     );
     expectTypeOf(block).toEqualTypeOf<ICreateOperator<number, boolean>>();
-    const toText = Laned.map((n: number) => String(n));
+    const toText = ops.map((n: number) => String(n));
     expect(() =>
       // @ts-expect-error `concurrent` is the pipeline's
-      Laned.compose(toText, { concurrent: 2 }),
+      compose(toText, { concurrent: 2 }),
     ).toThrow("it takes only operators");
-    Laned([1], Laned.compose(toText), {
+    Laned([1], compose(toText), {
       concurrent: [2, "unordered"],
       signal,
     });
@@ -337,17 +410,17 @@ describe("compose", () => {
   test("a block in a block, and an operator after a block", () => {
     const nested = Laned(
       ["a"],
-      Laned.compose(
-        Laned.compose(Laned.map((url) => load(url))),
-        Laned.map((response) => response.size),
+      compose(
+        compose(ops.map((url) => load(url))),
+        ops.map((response) => response.size),
       ),
       { concurrent: 3 },
     );
     expectTypeOf(nested).toEqualTypeOf<ILanedPipeline<number>>();
     const resolved = Laned(
       ["a"],
-      Laned.compose(Laned.map((url) => load(url))),
-      Laned.map((response) => response.size),
+      compose(ops.map((url) => load(url))),
+      ops.map((response) => response.size),
       { concurrent: 2 },
     );
     expectTypeOf(resolved).toEqualTypeOf<ILanedPipeline<number>>();
@@ -357,9 +430,9 @@ describe("compose", () => {
     const isText = (item: unknown): item is string => typeof item === "string";
     const result = Laned(
       ["a", 1],
-      Laned.compose(
-        Laned.filter(isText),
-        Laned.filter(async (text) => text.length > 0),
+      compose(
+        ops.filter(isText),
+        ops.filter(async (text) => text.length > 0),
       ),
       { concurrent: 3 },
     );
@@ -367,9 +440,9 @@ describe("compose", () => {
   });
 
   test("operators that don't fit each other are rejected", () => {
-    const toText = Laned.map((n: number) => String(n));
+    const toText = ops.map((n: number) => String(n));
     // @ts-expect-error the operator before gives strings
-    Laned.compose(toText, toText);
+    compose(toText, toText);
   });
 });
 
@@ -381,24 +454,24 @@ describe("options", () => {
     expectTypeOf(
       Laned(
         [1],
-        Laned.map((n) => String(n)),
+        ops.map((n) => String(n)),
         {},
       ),
     ).toEqualTypeOf<ILanedPipeline<string>>();
   });
 
   test("are rejected anywhere else, and so is an unknown option", () => {
-    const double = Laned.map((n: number) => n * 2);
+    const double = ops.map((n: number) => n * 2);
     // @ts-expect-error options before an operator
     expect(() => Laned([1], { signal }, double)).toThrow(TypeError);
     // @ts-expect-error not an option
-    Laned([1], Laned.take(1), { sginal: signal });
+    Laned([1], ops.take(1), { sginal: signal });
   });
 });
 
 describe("resolvers", () => {
   const numbers = () => Laned([1, 2]);
-  const asyncWords = () => Laned(asyncNumbers(), Laned.map(String));
+  const asyncWords = () => Laned(asyncNumbers(), ops.map(String));
 
   test("each gives a Promise", () => {
     expectTypeOf(numbers().toSet()).toEqualTypeOf<Promise<Set<number>>>();
@@ -469,35 +542,35 @@ describe("resolvers", () => {
   test("takeWhile, takeUntil, dropWhile, dropUntil and batch take a predicate that returns a boolean", () => {
     Laned(
       [1, 2],
-      Laned.takeWhile((n) => n < 2),
+      ops.takeWhile((n) => n < 2),
     );
     Laned(
       [1, 2],
-      Laned.batch((group, next) => group.length < 2 && next > 0),
+      ops.batch((group, next) => group.length < 2 && next > 0),
     );
     // An async predicate is awaited.
-    Laned.takeWhile(async (n: number) => n < 2);
+    ops.takeWhile(async (n: number) => n < 2);
     // @ts-expect-error a predicate that doesn't return a boolean
-    Laned.takeWhile((n: number) => n);
-    Laned.takeUntil(async (n: number) => n < 2);
+    ops.takeWhile((n: number) => n);
+    ops.takeUntil(async (n: number) => n < 2);
     // @ts-expect-error a predicate that doesn't return a boolean
-    Laned.takeUntil((n: number) => n);
-    Laned.dropWhile(async (n: number) => n < 2);
+    ops.takeUntil((n: number) => n);
+    ops.dropWhile(async (n: number) => n < 2);
     // @ts-expect-error a predicate that doesn't return a boolean
-    Laned.dropWhile((n: number) => n);
-    Laned.dropUntil(async (n: number) => n < 2);
+    ops.dropWhile((n: number) => n);
+    ops.dropUntil(async (n: number) => n < 2);
     // @ts-expect-error a predicate that doesn't return a boolean
-    Laned.dropUntil((n: number) => n);
-    Laned.batch(async (group: number[]) => group.length < 2);
+    ops.dropUntil((n: number) => n);
+    ops.batch(async (group: number[]) => group.length < 2);
     // @ts-expect-error a predicate that doesn't return a boolean
-    Laned.batch((group: number[]) => group.length);
+    ops.batch((group: number[]) => group.length);
   });
 
   test("a group of batch is never empty", () => {
     const groups = Laned(
       [1, 2, 3],
       // Its first item is a number, not `number | undefined`.
-      Laned.batch((group, next) => group[0] + 1 === next),
+      ops.batch((group, next) => group[0] + 1 === next),
     );
     expectTypeOf(groups).toEqualTypeOf<ILanedPipeline<[number, ...number[]]>>();
   });
@@ -541,7 +614,7 @@ describe("a callback with state: a definition, { init, maxConcurrent? }", () => 
   test("written inline, its callback gets the items' type from the source", () => {
     const result = Laned(
       [1, 2],
-      Laned.map({
+      ops.map({
         init: () => {
           let sum = 0;
           return (n, index) => String((sum += n + index));
@@ -552,29 +625,26 @@ describe("a callback with state: a definition, { init, maxConcurrent? }", () => 
   });
 
   test("a helper written inline gets its types from the source too", () => {
-    const totals = Laned([1, 2], Laned.map(scan((sum, n) => sum + n, 0)));
+    const totals = Laned([1, 2], ops.map(scan((sum, n) => sum + n, 0)));
     expectTypeOf(totals).toEqualTypeOf<ILanedPipeline<number>>();
     const texts = Laned(
       [1, 2],
-      Laned.map(scan((text, n) => text + n.toFixed(), "")),
+      ops.map(scan((text, n) => text + n.toFixed(), "")),
     );
     expectTypeOf(texts).toEqualTypeOf<ILanedPipeline<string>>();
-    const users = Laned(
-      [{ id: 1 }],
-      Laned.filter(distinctBy((user) => user.id)),
-    );
+    const users = Laned([{ id: 1 }], ops.filter(distinctBy((user) => user.id)));
     expectTypeOf(users).toEqualTypeOf<ILanedPipeline<{ id: number }>>();
   });
 
   test("a generic function passed by name is still inferred, as before", () => {
-    const result = Laned([1, 2], Laned.map(later));
+    const result = Laned([1, 2], ops.map(later));
     expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
   });
 
   test("a callback that returns a Promise<T> gives T", () => {
     const result = Laned(
       ["a"],
-      Laned.map({ init: () => async (text) => text.length }),
+      ops.map({ init: () => async (text) => text.length }),
     );
     expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
   });
@@ -582,7 +652,7 @@ describe("a callback with state: a definition, { init, maxConcurrent? }", () => 
   test("a callback that is a type guard narrows, in filter and in takeWhile", () => {
     const filtered = Laned(
       [1, "a", null],
-      Laned.filter({
+      ops.filter({
         init:
           () =>
           (item): item is string =>
@@ -590,14 +660,11 @@ describe("a callback with state: a definition, { init, maxConcurrent? }", () => 
       }),
     );
     expectTypeOf(filtered).toEqualTypeOf<ILanedPipeline<string>>();
-    const byName = Laned(
-      [1, "a", null],
-      Laned.filter({ init: () => isString }),
-    );
+    const byName = Laned([1, "a", null], ops.filter({ init: () => isString }));
     expectTypeOf(byName).toEqualTypeOf<ILanedPipeline<string>>();
     const taken = Laned(
       [1, "a", null],
-      Laned.takeWhile({ init: () => isString }),
+      ops.takeWhile({ init: () => isString }),
     );
     expectTypeOf(taken).toEqualTypeOf<ILanedPipeline<string>>();
   });
@@ -605,46 +672,46 @@ describe("a callback with state: a definition, { init, maxConcurrent? }", () => 
   test("the operators that keep the items' type", () => {
     const result = Laned(
       ["a", "b"],
-      Laned.filter({ init: () => (text) => text.length > 0 }),
-      Laned.tap({ init: () => (text) => text.toUpperCase() }),
-      Laned.takeWhile({ init: () => async (text) => text.length > 0 }),
-      Laned.takeUntil({ init: () => async (text) => text.length > 9 }),
-      Laned.dropWhile({ init: () => async (text) => text.length > 9 }),
-      Laned.dropUntil({ init: () => async (text) => text.length > 0 }),
+      ops.filter({ init: () => (text) => text.length > 0 }),
+      ops.tap({ init: () => (text) => text.toUpperCase() }),
+      ops.takeWhile({ init: () => async (text) => text.length > 0 }),
+      ops.takeUntil({ init: () => async (text) => text.length > 9 }),
+      ops.dropWhile({ init: () => async (text) => text.length > 9 }),
+      ops.dropUntil({ init: () => async (text) => text.length > 0 }),
     );
     expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
   });
 
   test("the operators that change the items' type", () => {
     expectTypeOf(
-      Laned([1, 2], Laned.flatMap({ init: () => (n) => [String(n)] })),
+      Laned([1, 2], ops.flatMap({ init: () => (n) => [String(n)] })),
     ).toEqualTypeOf<ILanedPipeline<string>>();
     expectTypeOf(
       Laned(
         [1, 2],
-        Laned.mapPairwise({ init: () => (previous, next) => previous < next }),
+        ops.mapPairwise({ init: () => (previous, next) => previous < next }),
       ),
     ).toEqualTypeOf<ILanedPipeline<boolean>>();
     expectTypeOf(
       Laned(
         [1, 2],
-        Laned.batch({ init: () => (group, next) => group[0] === next }),
+        ops.batch({ init: () => (group, next) => group[0] === next }),
       ),
     ).toEqualTypeOf<ILanedPipeline<[number, ...number[]]>>();
   });
 
   test("an operator kept in a variable takes its type from the definition's callback", () => {
-    const toText = Laned.map({ init: () => (n: number) => String(n) });
+    const toText = ops.map({ init: () => (n: number) => String(n) });
     expectTypeOf(toText).toEqualTypeOf<ICreateOperator<number, string>>();
     expectTypeOf(Laned([1], toText)).toEqualTypeOf<ILanedPipeline<string>>();
   });
 
-  test("in a Laned.compose it gets its types from the pipeline around it", () => {
+  test("in a compose it gets its types from the pipeline around it", () => {
     const result = Laned(
       [1, 2],
-      Laned.compose(
-        Laned.map(scan((sum, n) => sum + n, 0)),
-        Laned.filter({ init: () => (total) => total > 1 }),
+      compose(
+        ops.map(scan((sum, n) => sum + n, 0)),
+        ops.filter({ init: () => (total) => total > 1 }),
       ),
     );
     expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
@@ -655,15 +722,15 @@ describe("a callback with state: a definition, { init, maxConcurrent? }", () => 
       Laned(
         ["a"],
         // @ts-expect-error the source gives strings
-        Laned.map({ init: () => (n: number) => n + 1 }),
+        ops.map({ init: () => (n: number) => n + 1 }),
       ),
     ).not.toThrow();
     expect(() =>
       // @ts-expect-error maxConcurrent is a number
-      Laned.map({ init: () => (n: number) => n, maxConcurrent: "2" }),
+      ops.map({ init: () => (n: number) => n, maxConcurrent: "2" }),
     ).toThrow(RangeError);
     // @ts-expect-error init returns the callback, and is not the callback
-    expect(() => Laned.map({ init: (n: number) => n })).not.toThrow();
+    expect(() => ops.map({ init: (n: number) => n })).not.toThrow();
   });
 });
 
@@ -680,14 +747,14 @@ describe("tap with an assertion function", () => {
   }
 
   test("passed by name, it narrows the items", () => {
-    const result = Laned([1, "a", null], Laned.tap(assertIsString));
+    const result = Laned([1, "a", null], ops.tap(assertIsString));
     expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
   });
 
   test("written inline, it narrows the items", () => {
     const result = Laned(
       [1, "a", null],
-      Laned.tap((item): asserts item is string => {
+      ops.tap((item): asserts item is string => {
         if (typeof item !== "string") {
           throw new TypeError(`not a string: ${item}`);
         }
@@ -699,7 +766,7 @@ describe("tap with an assertion function", () => {
   test("a definition whose init returns one by name narrows the items", () => {
     const result = Laned(
       [1, "a", null],
-      Laned.tap({ init: () => assertIsString }),
+      ops.tap({ init: () => assertIsString }),
     );
     expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
   });
@@ -707,7 +774,7 @@ describe("tap with an assertion function", () => {
   test("a definition whose init returns one written inline narrows the items", () => {
     const result = Laned(
       [1, "a", null],
-      Laned.tap({
+      ops.tap({
         maxConcurrent: 1,
         init:
           () =>
@@ -724,45 +791,45 @@ describe("tap with an assertion function", () => {
   test("the operator after it gets the narrowed type, with no annotation", () => {
     const result = Laned(
       [1, "a", null],
-      Laned.tap(assertIsString),
-      Laned.map((text) => text.toUpperCase()),
+      ops.tap(assertIsString),
+      ops.map((text) => text.toUpperCase()),
     );
     expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
   });
 
   test("a generic one passed by name narrows what the source gives", () => {
-    const result = Laned([1, "a", null], Laned.tap(assertIsDefined));
+    const result = Laned([1, "a", null], ops.tap(assertIsDefined));
     expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number | string>>();
   });
 
   test("a generic one in a definition narrows what the source gives", () => {
     const result = Laned(
       [1, "a", null],
-      Laned.tap({ init: () => assertIsDefined }),
+      ops.tap({ init: () => assertIsDefined }),
     );
     expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number | string>>();
   });
 
-  test("in a Laned.compose the operator after it gets the narrowed type", () => {
+  test("in a compose the operator after it gets the narrowed type", () => {
     const result = Laned(
       [1, "a", null],
-      Laned.compose(
-        Laned.tap(assertIsString),
-        Laned.map((text) => text.length),
+      compose(
+        ops.tap(assertIsString),
+        ops.map((text) => text.length),
       ),
     );
     expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
   });
 
   test("over items that are already of its type, the type stays", () => {
-    const result = Laned(["a"], Laned.tap(assertIsString));
+    const result = Laned(["a"], ops.tap(assertIsString));
     expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
   });
 
   test("kept in a variable, it reads what the assertion takes and gives what it asserts", () => {
-    const strings = Laned.tap(assertIsString);
+    const strings = ops.tap(assertIsString);
     expectTypeOf(strings).toEqualTypeOf<ICreateOperator<unknown, string>>();
-    const defined = Laned.tap({ init: () => assertIsString });
+    const defined = ops.tap({ init: () => assertIsString });
     expectTypeOf(defined).toEqualTypeOf<ICreateOperator<unknown, string>>();
     expectTypeOf(Laned([1, "a", null], strings)).toEqualTypeOf<
       ILanedPipeline<string>
@@ -772,7 +839,7 @@ describe("tap with an assertion function", () => {
   test("an assertion with no type narrows nothing", () => {
     const result = Laned(
       [1, "a", null],
-      Laned.tap((item): asserts item => {
+      ops.tap((item): asserts item => {
         if (!item) {
           throw new TypeError(`falsy: ${item}`);
         }
@@ -786,19 +853,19 @@ describe("tap with an assertion function", () => {
   test("a plain callback written inline still gives the items' type", () => {
     const block = Laned(
       ["a"],
-      Laned.tap((text) => {
+      ops.tap((text) => {
         text.trim();
       }),
     );
     expectTypeOf(block).toEqualTypeOf<ILanedPipeline<string>>();
     const expression = Laned(
       ["a"],
-      Laned.tap((text) => text.trim()),
+      ops.tap((text) => text.trim()),
     );
     expectTypeOf(expression).toEqualTypeOf<ILanedPipeline<string>>();
     const indexed = Laned(
       ["a"],
-      Laned.tap((text, index) => text.at(index)),
+      ops.tap((text, index) => text.at(index)),
     );
     expectTypeOf(indexed).toEqualTypeOf<ILanedPipeline<string>>();
   });
@@ -806,7 +873,7 @@ describe("tap with an assertion function", () => {
   test("an async callback written inline still gives the items' type", () => {
     const result = Laned(
       [1, "a", null],
-      Laned.tap(async (item) => assertIsString(item)),
+      ops.tap(async (item) => assertIsString(item)),
     );
     expectTypeOf(result).toEqualTypeOf<
       ILanedPipeline<number | string | null>
@@ -814,14 +881,11 @@ describe("tap with an assertion function", () => {
   });
 
   test("a plain definition written inline still gives the items' type", () => {
-    const plain = Laned(
-      ["a"],
-      Laned.tap({ init: () => (text) => text.trim() }),
-    );
+    const plain = Laned(["a"], ops.tap({ init: () => (text) => text.trim() }));
     expectTypeOf(plain).toEqualTypeOf<ILanedPipeline<string>>();
     const counting = Laned(
       ["a"],
-      Laned.tap({
+      ops.tap({
         maxConcurrent: 1,
         init: () => {
           let length = 0;
@@ -832,22 +896,22 @@ describe("tap with an assertion function", () => {
     expectTypeOf(counting).toEqualTypeOf<ILanedPipeline<string>>();
     const awaited = Laned(
       ["a"],
-      Laned.tap({ init: () => async (text) => text.trim(), maxConcurrent: 2 }),
+      ops.tap({ init: () => async (text) => text.trim(), maxConcurrent: 2 }),
     );
     expectTypeOf(awaited).toEqualTypeOf<ILanedPipeline<string>>();
   });
 
   test("a generic function passed by name still gives the items' type", () => {
-    const result = Laned(["a"], Laned.tap(later));
+    const result = Laned(["a"], ops.tap(later));
     expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
-    const defined = Laned(["a"], Laned.tap({ init: () => later }));
+    const defined = Laned(["a"], ops.tap({ init: () => later }));
     expectTypeOf(defined).toEqualTypeOf<ILanedPipeline<string>>();
   });
 
   test("a plain callback kept in a variable still takes its type from its parameter", () => {
-    const plain = Laned.tap((n: number) => n);
+    const plain = ops.tap((n: number) => n);
     expectTypeOf(plain).toEqualTypeOf<ICreateOperator<number>>();
-    const defined = Laned.tap({ init: () => (n: number) => n });
+    const defined = ops.tap({ init: () => (n: number) => n });
     expectTypeOf(defined).toEqualTypeOf<ICreateOperator<number>>();
   });
 
@@ -855,12 +919,12 @@ describe("tap with an assertion function", () => {
     Laned(
       ["a"],
       // @ts-expect-error the source gives strings
-      Laned.tap((n: number) => n),
+      ops.tap((n: number) => n),
     );
     Laned(
       ["a"],
       // @ts-expect-error the source gives strings
-      Laned.tap({ init: () => (n: number) => n }),
+      ops.tap({ init: () => (n: number) => n }),
     );
   });
 });
@@ -931,43 +995,43 @@ describe("a callback passed by name that takes more than the items", () => {
 
   describe("tap", () => {
     test("console.log by name keeps the items' type", () => {
-      const result = Laned(["a"], Laned.tap(console.log));
+      const result = Laned(["a"], ops.tap(console.log));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("console.log in a definition keeps the items' type", () => {
-      const result = Laned(["a"], Laned.tap({ init: () => console.log }));
+      const result = Laned(["a"], ops.tap({ init: () => console.log }));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("a function that takes unknown, by name, keeps the items' type", () => {
-      const result = Laned(["a"], Laned.tap(log));
+      const result = Laned(["a"], ops.tap(log));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("a function that takes unknown, in a definition, keeps the items' type", () => {
-      const result = Laned(["a"], Laned.tap({ init: () => log }));
+      const result = Laned(["a"], ops.tap({ init: () => log }));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("a callback written inline with a type on its parameter keeps the items' type", () => {
       const result = Laned(
         ["a"],
-        Laned.tap((item: unknown) => void item),
+        ops.tap((item: unknown) => void item),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("a definition a helper returns, with its type fixed, keeps the items' type", () => {
-      const result = Laned(["a"], Laned.tap(collecting()));
+      const result = Laned(["a"], ops.tap(collecting()));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("the operator after one by name reads the items' type, with no annotation", () => {
       const result = Laned(
         ["a"],
-        Laned.tap(log),
-        Laned.map((text) => text.toUpperCase()),
+        ops.tap(log),
+        ops.map((text) => text.toUpperCase()),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
@@ -975,27 +1039,27 @@ describe("a callback passed by name that takes more than the items", () => {
     test("the operator after one in a definition reads the items' type, with no annotation", () => {
       const result = Laned(
         ["a"],
-        Laned.tap({ init: () => log }),
-        Laned.map((text) => text.toUpperCase()),
+        ops.tap({ init: () => log }),
+        ops.map((text) => text.toUpperCase()),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
-    test("in a Laned.compose it keeps the items' type", () => {
+    test("in a compose it keeps the items' type", () => {
       const result = Laned(
         ["a"],
-        Laned.compose(
-          Laned.tap(log),
-          Laned.map((text) => text.toUpperCase()),
+        compose(
+          ops.tap(log),
+          ops.map((text) => text.toUpperCase()),
         ),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("kept in a variable, it still takes its type from its parameter", () => {
-      const byName = Laned.tap(log);
+      const byName = ops.tap(log);
       expectTypeOf(byName).toEqualTypeOf<ICreateOperator<unknown>>();
-      const defined = Laned.tap({ init: () => log });
+      const defined = ops.tap({ init: () => log });
       expectTypeOf(defined).toEqualTypeOf<ICreateOperator<unknown>>();
       expectTypeOf(Laned(["a"], byName)).toEqualTypeOf<
         ILanedPipeline<unknown>
@@ -1003,31 +1067,31 @@ describe("a callback passed by name that takes more than the items", () => {
     });
 
     test("an assertion that asserts more than the items, by name, keeps the items' type", () => {
-      const result = Laned(["a"], Laned.tap(assertIsStringOrNumber));
+      const result = Laned(["a"], ops.tap(assertIsStringOrNumber));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("an assertion that asserts more than the items, in a definition, keeps the items' type", () => {
       const result = Laned(
         ["a"],
-        Laned.tap({ init: () => assertIsStringOrNumber }),
+        ops.tap({ init: () => assertIsStringOrNumber }),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("an assertion whose parameter has a type still narrows the items", () => {
-      const byName = Laned(["a"], Laned.tap(assertIsAnswer));
+      const byName = Laned(["a"], ops.tap(assertIsAnswer));
       expectTypeOf(byName).toEqualTypeOf<ILanedPipeline<"yes" | "no">>();
-      const defined = Laned(["a"], Laned.tap({ init: () => assertIsAnswer }));
+      const defined = Laned(["a"], ops.tap({ init: () => assertIsAnswer }));
       expectTypeOf(defined).toEqualTypeOf<ILanedPipeline<"yes" | "no">>();
     });
 
     test("an assertion whose parameter has a type, kept in a variable, still narrows", () => {
-      const byName = Laned.tap(assertIsAnswer);
+      const byName = ops.tap(assertIsAnswer);
       expectTypeOf(byName).toEqualTypeOf<
         ICreateOperator<string, "yes" | "no">
       >();
-      const defined = Laned.tap({ init: () => assertIsAnswer });
+      const defined = ops.tap({ init: () => assertIsAnswer });
       expectTypeOf(defined).toEqualTypeOf<
         ICreateOperator<string, "yes" | "no">
       >();
@@ -1037,10 +1101,10 @@ describe("a callback passed by name that takes more than the items", () => {
     });
 
     test("a generic function by name, kept in a variable, is still an operator for any items", () => {
-      const waiting = Laned.tap(later);
+      const waiting = ops.tap(later);
       expectTypeOf(waiting).toExtend<ICreateOperator<string>>();
       expectTypeOf(waiting).toExtend<ICreateOperator<number>>();
-      const defined = Laned.tap(assertIsDefined);
+      const defined = ops.tap(assertIsDefined);
       expectTypeOf(defined).toExtend<ICreateOperator<string | null, string>>();
     });
 
@@ -1048,72 +1112,69 @@ describe("a callback passed by name that takes more than the items", () => {
       Laned(
         ["a"],
         // @ts-expect-error the source gives strings
-        Laned.tap(isPositive),
+        ops.tap(isPositive),
       );
       Laned(
         ["a"],
         // @ts-expect-error the source gives strings
-        Laned.tap({ init: () => isPositive }),
+        ops.tap({ init: () => isPositive }),
       );
     });
   });
 
   describe("filter", () => {
     test("Boolean by name keeps the items' type", () => {
-      const result = Laned(["a"], Laned.filter(Boolean));
+      const result = Laned(["a"], ops.filter(Boolean));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("Boolean in a definition keeps the items' type", () => {
-      const result = Laned(["a"], Laned.filter({ init: () => Boolean }));
+      const result = Laned(["a"], ops.filter({ init: () => Boolean }));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("Boolean by name keeps every type of a mixed source: it is no type guard", () => {
-      const result = Laned([1, "a", null], Laned.filter(Boolean));
+      const result = Laned([1, "a", null], ops.filter(Boolean));
       expectTypeOf(result).toEqualTypeOf<
         ILanedPipeline<number | string | null>
       >();
     });
 
     test("Boolean in a definition keeps every type of a mixed source", () => {
-      const result = Laned(
-        [1, "a", null],
-        Laned.filter({ init: () => Boolean }),
-      );
+      const result = Laned([1, "a", null], ops.filter({ init: () => Boolean }));
       expectTypeOf(result).toEqualTypeOf<
         ILanedPipeline<number | string | null>
       >();
     });
 
     test("a predicate that takes less than a string, by name, keeps the items' type", () => {
-      const result = Laned(["a"], Laned.filter(isLong));
+      const result = Laned(["a"], ops.filter(isLong));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("a predicate that takes less than a string, in a definition, keeps the items' type", () => {
-      const result = Laned(["a"], Laned.filter({ init: () => isLong }));
+      const result = Laned(["a"], ops.filter({ init: () => isLong }));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("a callback written inline with a type on its parameter keeps the items' type", () => {
       const result = Laned(
         ["a"],
-        Laned.filter((item: unknown) => Boolean(item)),
+        ops.filter((item: unknown) => Boolean(item)),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("a definition a helper returns, with its type fixed, keeps the items' type", () => {
-      const result = Laned(["a"], Laned.filter(firstTime()));
+      const result = Laned(["a"], ops.filter(firstTime()));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("the operator after one by name reads the items' type, with no annotation", () => {
       const result = Laned(
         ["a"],
-        Laned.filter(isLong),
-        Laned.map((text) => text.toUpperCase()),
+        ops.filter(isLong),
+        ops.map((text) => text.toUpperCase()),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
@@ -1121,59 +1182,59 @@ describe("a callback passed by name that takes more than the items", () => {
     test("the operator after one in a definition reads the items' type, with no annotation", () => {
       const result = Laned(
         ["a"],
-        Laned.filter({ init: () => isLong }),
-        Laned.map((text) => text.toUpperCase()),
+        ops.filter({ init: () => isLong }),
+        ops.map((text) => text.toUpperCase()),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
-    test("in a Laned.compose it keeps the items' type", () => {
+    test("in a compose it keeps the items' type", () => {
       const result = Laned(
         ["a"],
-        Laned.compose(
-          Laned.filter(isLong),
-          Laned.map((text) => text.toUpperCase()),
+        compose(
+          ops.filter(isLong),
+          ops.map((text) => text.toUpperCase()),
         ),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("a type guard passed by name still narrows the items", () => {
-      const result = Laned([1, "a", null], Laned.filter(isString));
+      const result = Laned([1, "a", null], ops.filter(isString));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("a predicate written inline still gets the items' type", () => {
       const sync = Laned(
         [{ id: 1 }],
-        Laned.filter((user) => user.id > 0),
+        ops.filter((user) => user.id > 0),
       );
       expectTypeOf(sync).toEqualTypeOf<ILanedPipeline<{ id: number }>>();
       const awaited = Laned(
         [{ id: 1 }],
-        Laned.filter(async (user, index) => user.id > index),
+        ops.filter(async (user, index) => user.id > index),
       );
       expectTypeOf(awaited).toEqualTypeOf<ILanedPipeline<{ id: number }>>();
       const defined = Laned(
         [{ id: 1 }],
-        Laned.filter({ init: () => (user) => user.id > 0 }),
+        ops.filter({ init: () => (user) => user.id > 0 }),
       );
       expectTypeOf(defined).toEqualTypeOf<ILanedPipeline<{ id: number }>>();
     });
 
     test("kept in a variable, it still takes its type from its parameter", () => {
-      const byName = Laned.filter(isLong);
+      const byName = ops.filter(isLong);
       expectTypeOf(byName).toEqualTypeOf<ICreateOperator<Sized>>();
-      const defined = Laned.filter({ init: () => isLong });
+      const defined = ops.filter({ init: () => isLong });
       expectTypeOf(defined).toEqualTypeOf<ICreateOperator<Sized>>();
-      const inline = Laned.filter((n: number) => n > 0);
+      const inline = ops.filter((n: number) => n > 0);
       expectTypeOf(inline).toEqualTypeOf<ICreateOperator<number>>();
-      const guard = Laned.filter(isString);
+      const guard = ops.filter(isString);
       expectTypeOf(guard).toEqualTypeOf<ICreateOperator<unknown, string>>();
     });
 
     test("a generic function by name, kept in a variable, is still an operator for any items", () => {
-      const kept = Laned.filter(isTruthy);
+      const kept = ops.filter(isTruthy);
       expectTypeOf(kept).toExtend<ICreateOperator<string>>();
       expectTypeOf(kept).toExtend<ICreateOperator<number>>();
     });
@@ -1182,50 +1243,50 @@ describe("a callback passed by name that takes more than the items", () => {
       Laned(
         ["a"],
         // @ts-expect-error the source gives strings
-        Laned.filter((n: number) => n > 0),
+        ops.filter((n: number) => n > 0),
       );
       Laned(
         ["a"],
         // @ts-expect-error the source gives strings
-        Laned.filter(isPositive),
+        ops.filter(isPositive),
       );
       Laned(
         ["a"],
         // @ts-expect-error the source gives strings
-        Laned.filter({ init: () => isPositive }),
+        ops.filter({ init: () => isPositive }),
       );
     });
   });
 
   describe("takeWhile", () => {
     test("a predicate that takes less than a string, by name, keeps the items' type", () => {
-      const result = Laned(["a"], Laned.takeWhile(isLong));
+      const result = Laned(["a"], ops.takeWhile(isLong));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("a predicate that takes less than a string, in a definition, keeps the items' type", () => {
-      const result = Laned(["a"], Laned.takeWhile({ init: () => isLong }));
+      const result = Laned(["a"], ops.takeWhile({ init: () => isLong }));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("a callback written inline with a type on its parameter keeps the items' type", () => {
       const result = Laned(
         ["a"],
-        Laned.takeWhile((item: unknown) => Boolean(item)),
+        ops.takeWhile((item: unknown) => Boolean(item)),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("a definition a helper returns, with its type fixed, keeps the items' type", () => {
-      const result = Laned(["a"], Laned.takeWhile(firstTime()));
+      const result = Laned(["a"], ops.takeWhile(firstTime()));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("the operator after one by name reads the items' type, with no annotation", () => {
       const result = Laned(
         ["a"],
-        Laned.takeWhile(isLong),
-        Laned.map((text) => text.toUpperCase()),
+        ops.takeWhile(isLong),
+        ops.map((text) => text.toUpperCase()),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
@@ -1233,59 +1294,59 @@ describe("a callback passed by name that takes more than the items", () => {
     test("the operator after one in a definition reads the items' type, with no annotation", () => {
       const result = Laned(
         ["a"],
-        Laned.takeWhile({ init: () => isLong }),
-        Laned.map((text) => text.toUpperCase()),
+        ops.takeWhile({ init: () => isLong }),
+        ops.map((text) => text.toUpperCase()),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
-    test("in a Laned.compose it keeps the items' type", () => {
+    test("in a compose it keeps the items' type", () => {
       const result = Laned(
         ["a"],
-        Laned.compose(
-          Laned.takeWhile(isLong),
-          Laned.map((text) => text.toUpperCase()),
+        compose(
+          ops.takeWhile(isLong),
+          ops.map((text) => text.toUpperCase()),
         ),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("a type guard passed by name still narrows the items", () => {
-      const result = Laned([1, "a", null], Laned.takeWhile(isString));
+      const result = Laned([1, "a", null], ops.takeWhile(isString));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("a predicate written inline still gets the items' type", () => {
       const sync = Laned(
         [{ id: 1 }],
-        Laned.takeWhile((user) => user.id > 0),
+        ops.takeWhile((user) => user.id > 0),
       );
       expectTypeOf(sync).toEqualTypeOf<ILanedPipeline<{ id: number }>>();
       const awaited = Laned(
         [{ id: 1 }],
-        Laned.takeWhile(async (user, index) => user.id > index),
+        ops.takeWhile(async (user, index) => user.id > index),
       );
       expectTypeOf(awaited).toEqualTypeOf<ILanedPipeline<{ id: number }>>();
       const defined = Laned(
         [{ id: 1 }],
-        Laned.takeWhile({ init: () => (user) => user.id > 0 }),
+        ops.takeWhile({ init: () => (user) => user.id > 0 }),
       );
       expectTypeOf(defined).toEqualTypeOf<ILanedPipeline<{ id: number }>>();
     });
 
     test("kept in a variable, it still takes its type from its parameter", () => {
-      const byName = Laned.takeWhile(isLong);
+      const byName = ops.takeWhile(isLong);
       expectTypeOf(byName).toEqualTypeOf<ICreateOperator<Sized>>();
-      const defined = Laned.takeWhile({ init: () => isLong });
+      const defined = ops.takeWhile({ init: () => isLong });
       expectTypeOf(defined).toEqualTypeOf<ICreateOperator<Sized>>();
-      const inline = Laned.takeWhile((n: number) => n > 0);
+      const inline = ops.takeWhile((n: number) => n > 0);
       expectTypeOf(inline).toEqualTypeOf<ICreateOperator<number>>();
-      const guard = Laned.takeWhile(isString);
+      const guard = ops.takeWhile(isString);
       expectTypeOf(guard).toEqualTypeOf<ICreateOperator<unknown, string>>();
     });
 
     test("a generic function by name, kept in a variable, is still an operator for any items", () => {
-      const kept = Laned.takeWhile(isTruthy);
+      const kept = ops.takeWhile(isTruthy);
       expectTypeOf(kept).toExtend<ICreateOperator<string>>();
       expectTypeOf(kept).toExtend<ICreateOperator<number>>();
     });
@@ -1294,50 +1355,50 @@ describe("a callback passed by name that takes more than the items", () => {
       Laned(
         ["a"],
         // @ts-expect-error the source gives strings
-        Laned.takeWhile((n: number) => n > 0),
+        ops.takeWhile((n: number) => n > 0),
       );
       Laned(
         ["a"],
         // @ts-expect-error the source gives strings
-        Laned.takeWhile(isPositive),
+        ops.takeWhile(isPositive),
       );
       Laned(
         ["a"],
         // @ts-expect-error the source gives strings
-        Laned.takeWhile({ init: () => isPositive }),
+        ops.takeWhile({ init: () => isPositive }),
       );
     });
   });
 
   describe("takeUntil", () => {
     test("a predicate that takes less than a string, by name, keeps the items' type", () => {
-      const result = Laned(["a"], Laned.takeUntil(isLong));
+      const result = Laned(["a"], ops.takeUntil(isLong));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("a predicate that takes less than a string, in a definition, keeps the items' type", () => {
-      const result = Laned(["a"], Laned.takeUntil({ init: () => isLong }));
+      const result = Laned(["a"], ops.takeUntil({ init: () => isLong }));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("a callback written inline with a type on its parameter keeps the items' type", () => {
       const result = Laned(
         ["a"],
-        Laned.takeUntil((item: unknown) => Boolean(item)),
+        ops.takeUntil((item: unknown) => Boolean(item)),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("a definition a helper returns, with its type fixed, keeps the items' type", () => {
-      const result = Laned(["a"], Laned.takeUntil(firstTime()));
+      const result = Laned(["a"], ops.takeUntil(firstTime()));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("the operator after one by name reads the items' type, with no annotation", () => {
       const result = Laned(
         ["a"],
-        Laned.takeUntil(isLong),
-        Laned.map((text) => text.toUpperCase()),
+        ops.takeUntil(isLong),
+        ops.map((text) => text.toUpperCase()),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
@@ -1345,18 +1406,18 @@ describe("a callback passed by name that takes more than the items", () => {
     test("the operator after one in a definition reads the items' type, with no annotation", () => {
       const result = Laned(
         ["a"],
-        Laned.takeUntil({ init: () => isLong }),
-        Laned.map((text) => text.toUpperCase()),
+        ops.takeUntil({ init: () => isLong }),
+        ops.map((text) => text.toUpperCase()),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
-    test("in a Laned.compose it keeps the items' type", () => {
+    test("in a compose it keeps the items' type", () => {
       const result = Laned(
         ["a"],
-        Laned.compose(
-          Laned.takeUntil(isLong),
-          Laned.map((text) => text.toUpperCase()),
+        compose(
+          ops.takeUntil(isLong),
+          ops.map((text) => text.toUpperCase()),
         ),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
@@ -1365,7 +1426,7 @@ describe("a callback passed by name that takes more than the items", () => {
     test("a predicate written inline that TypeScript reads as a type guard narrows nothing either", () => {
       const result = Laned(
         [1, "a", null],
-        Laned.takeUntil((item) => typeof item === "string"),
+        ops.takeUntil((item) => typeof item === "string"),
       );
       expectTypeOf(result).toEqualTypeOf<
         ILanedPipeline<string | number | null>
@@ -1373,7 +1434,7 @@ describe("a callback passed by name that takes more than the items", () => {
     });
 
     test("Boolean passed by name keeps the items' type", () => {
-      const result = Laned([0, 1, 2], Laned.takeUntil(Boolean));
+      const result = Laned([0, 1, 2], ops.takeUntil(Boolean));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
     });
 
@@ -1381,14 +1442,14 @@ describe("a callback passed by name that takes more than the items", () => {
       function through<T>(items: T[]) {
         return Laned(
           items,
-          Laned.takeUntil((item) => Boolean(item)),
+          ops.takeUntil((item) => Boolean(item)),
         );
       }
       expectTypeOf(through(["a"])).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("a type guard passed by name narrows nothing: takeUntil gives items it is falsy for too", () => {
-      const result = Laned([1, "a", null], Laned.takeUntil(isString));
+      const result = Laned([1, "a", null], ops.takeUntil(isString));
       expectTypeOf(result).toEqualTypeOf<
         ILanedPipeline<string | number | null>
       >();
@@ -1397,32 +1458,32 @@ describe("a callback passed by name that takes more than the items", () => {
     test("a predicate written inline still gets the items' type", () => {
       const sync = Laned(
         [{ id: 1 }],
-        Laned.takeUntil((user) => user.id > 0),
+        ops.takeUntil((user) => user.id > 0),
       );
       expectTypeOf(sync).toEqualTypeOf<ILanedPipeline<{ id: number }>>();
       const awaited = Laned(
         [{ id: 1 }],
-        Laned.takeUntil(async (user, index) => user.id > index),
+        ops.takeUntil(async (user, index) => user.id > index),
       );
       expectTypeOf(awaited).toEqualTypeOf<ILanedPipeline<{ id: number }>>();
       const defined = Laned(
         [{ id: 1 }],
-        Laned.takeUntil({ init: () => (user) => user.id > 0 }),
+        ops.takeUntil({ init: () => (user) => user.id > 0 }),
       );
       expectTypeOf(defined).toEqualTypeOf<ILanedPipeline<{ id: number }>>();
     });
 
     test("kept in a variable, it still takes its type from its parameter", () => {
-      const byName = Laned.takeUntil(isLong);
+      const byName = ops.takeUntil(isLong);
       expectTypeOf(byName).toEqualTypeOf<ICreateOperator<Sized>>();
-      const defined = Laned.takeUntil({ init: () => isLong });
+      const defined = ops.takeUntil({ init: () => isLong });
       expectTypeOf(defined).toEqualTypeOf<ICreateOperator<Sized>>();
-      const inline = Laned.takeUntil((n: number) => n > 0);
+      const inline = ops.takeUntil((n: number) => n > 0);
       expectTypeOf(inline).toEqualTypeOf<ICreateOperator<number>>();
     });
 
     test("a generic function by name, kept in a variable, is still an operator for any items", () => {
-      const kept = Laned.takeUntil(isTruthy);
+      const kept = ops.takeUntil(isTruthy);
       expectTypeOf(kept).toExtend<ICreateOperator<string>>();
       expectTypeOf(kept).toExtend<ICreateOperator<number>>();
     });
@@ -1431,50 +1492,50 @@ describe("a callback passed by name that takes more than the items", () => {
       Laned(
         ["a"],
         // @ts-expect-error the source gives strings
-        Laned.takeUntil((n: number) => n > 0),
+        ops.takeUntil((n: number) => n > 0),
       );
       Laned(
         ["a"],
         // @ts-expect-error the source gives strings
-        Laned.takeUntil(isPositive),
+        ops.takeUntil(isPositive),
       );
       Laned(
         ["a"],
         // @ts-expect-error the source gives strings
-        Laned.takeUntil({ init: () => isPositive }),
+        ops.takeUntil({ init: () => isPositive }),
       );
     });
   });
 
   describe("dropWhile", () => {
     test("a predicate that takes less than a string, by name, keeps the items' type", () => {
-      const result = Laned(["a"], Laned.dropWhile(isLong));
+      const result = Laned(["a"], ops.dropWhile(isLong));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("a predicate that takes less than a string, in a definition, keeps the items' type", () => {
-      const result = Laned(["a"], Laned.dropWhile({ init: () => isLong }));
+      const result = Laned(["a"], ops.dropWhile({ init: () => isLong }));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("a callback written inline with a type on its parameter keeps the items' type", () => {
       const result = Laned(
         ["a"],
-        Laned.dropWhile((item: unknown) => Boolean(item)),
+        ops.dropWhile((item: unknown) => Boolean(item)),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("a definition a helper returns, with its type fixed, keeps the items' type", () => {
-      const result = Laned(["a"], Laned.dropWhile(firstTime()));
+      const result = Laned(["a"], ops.dropWhile(firstTime()));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("the operator after one by name reads the items' type, with no annotation", () => {
       const result = Laned(
         ["a"],
-        Laned.dropWhile(isLong),
-        Laned.map((text) => text.toUpperCase()),
+        ops.dropWhile(isLong),
+        ops.map((text) => text.toUpperCase()),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
@@ -1482,18 +1543,18 @@ describe("a callback passed by name that takes more than the items", () => {
     test("the operator after one in a definition reads the items' type, with no annotation", () => {
       const result = Laned(
         ["a"],
-        Laned.dropWhile({ init: () => isLong }),
-        Laned.map((text) => text.toUpperCase()),
+        ops.dropWhile({ init: () => isLong }),
+        ops.map((text) => text.toUpperCase()),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
-    test("in a Laned.compose it keeps the items' type", () => {
+    test("in a compose it keeps the items' type", () => {
       const result = Laned(
         ["a"],
-        Laned.compose(
-          Laned.dropWhile(isLong),
-          Laned.map((text) => text.toUpperCase()),
+        compose(
+          ops.dropWhile(isLong),
+          ops.map((text) => text.toUpperCase()),
         ),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
@@ -1502,7 +1563,7 @@ describe("a callback passed by name that takes more than the items", () => {
     test("a predicate written inline that TypeScript reads as a type guard narrows nothing either", () => {
       const result = Laned(
         [1, "a", null],
-        Laned.dropWhile((item) => typeof item === "string"),
+        ops.dropWhile((item) => typeof item === "string"),
       );
       expectTypeOf(result).toEqualTypeOf<
         ILanedPipeline<string | number | null>
@@ -1510,7 +1571,7 @@ describe("a callback passed by name that takes more than the items", () => {
     });
 
     test("Boolean passed by name keeps the items' type", () => {
-      const result = Laned([0, 1, 2], Laned.dropWhile(Boolean));
+      const result = Laned([0, 1, 2], ops.dropWhile(Boolean));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
     });
 
@@ -1518,14 +1579,14 @@ describe("a callback passed by name that takes more than the items", () => {
       function through<T>(items: T[]) {
         return Laned(
           items,
-          Laned.dropWhile((item) => Boolean(item)),
+          ops.dropWhile((item) => Boolean(item)),
         );
       }
       expectTypeOf(through(["a"])).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("a type guard passed by name narrows nothing: dropWhile gives items it is falsy for too", () => {
-      const result = Laned([1, "a", null], Laned.dropWhile(isString));
+      const result = Laned([1, "a", null], ops.dropWhile(isString));
       expectTypeOf(result).toEqualTypeOf<
         ILanedPipeline<string | number | null>
       >();
@@ -1534,32 +1595,32 @@ describe("a callback passed by name that takes more than the items", () => {
     test("a predicate written inline still gets the items' type", () => {
       const sync = Laned(
         [{ id: 1 }],
-        Laned.dropWhile((user) => user.id > 0),
+        ops.dropWhile((user) => user.id > 0),
       );
       expectTypeOf(sync).toEqualTypeOf<ILanedPipeline<{ id: number }>>();
       const awaited = Laned(
         [{ id: 1 }],
-        Laned.dropWhile(async (user, index) => user.id > index),
+        ops.dropWhile(async (user, index) => user.id > index),
       );
       expectTypeOf(awaited).toEqualTypeOf<ILanedPipeline<{ id: number }>>();
       const defined = Laned(
         [{ id: 1 }],
-        Laned.dropWhile({ init: () => (user) => user.id > 0 }),
+        ops.dropWhile({ init: () => (user) => user.id > 0 }),
       );
       expectTypeOf(defined).toEqualTypeOf<ILanedPipeline<{ id: number }>>();
     });
 
     test("kept in a variable, it still takes its type from its parameter", () => {
-      const byName = Laned.dropWhile(isLong);
+      const byName = ops.dropWhile(isLong);
       expectTypeOf(byName).toEqualTypeOf<ICreateOperator<Sized>>();
-      const defined = Laned.dropWhile({ init: () => isLong });
+      const defined = ops.dropWhile({ init: () => isLong });
       expectTypeOf(defined).toEqualTypeOf<ICreateOperator<Sized>>();
-      const inline = Laned.dropWhile((n: number) => n > 0);
+      const inline = ops.dropWhile((n: number) => n > 0);
       expectTypeOf(inline).toEqualTypeOf<ICreateOperator<number>>();
     });
 
     test("a generic function by name, kept in a variable, is still an operator for any items", () => {
-      const kept = Laned.dropWhile(isTruthy);
+      const kept = ops.dropWhile(isTruthy);
       expectTypeOf(kept).toExtend<ICreateOperator<string>>();
       expectTypeOf(kept).toExtend<ICreateOperator<number>>();
     });
@@ -1568,50 +1629,50 @@ describe("a callback passed by name that takes more than the items", () => {
       Laned(
         ["a"],
         // @ts-expect-error the source gives strings
-        Laned.dropWhile((n: number) => n > 0),
+        ops.dropWhile((n: number) => n > 0),
       );
       Laned(
         ["a"],
         // @ts-expect-error the source gives strings
-        Laned.dropWhile(isPositive),
+        ops.dropWhile(isPositive),
       );
       Laned(
         ["a"],
         // @ts-expect-error the source gives strings
-        Laned.dropWhile({ init: () => isPositive }),
+        ops.dropWhile({ init: () => isPositive }),
       );
     });
   });
 
   describe("dropUntil", () => {
     test("a predicate that takes less than a string, by name, keeps the items' type", () => {
-      const result = Laned(["a"], Laned.dropUntil(isLong));
+      const result = Laned(["a"], ops.dropUntil(isLong));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("a predicate that takes less than a string, in a definition, keeps the items' type", () => {
-      const result = Laned(["a"], Laned.dropUntil({ init: () => isLong }));
+      const result = Laned(["a"], ops.dropUntil({ init: () => isLong }));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("a callback written inline with a type on its parameter keeps the items' type", () => {
       const result = Laned(
         ["a"],
-        Laned.dropUntil((item: unknown) => Boolean(item)),
+        ops.dropUntil((item: unknown) => Boolean(item)),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("a definition a helper returns, with its type fixed, keeps the items' type", () => {
-      const result = Laned(["a"], Laned.dropUntil(firstTime()));
+      const result = Laned(["a"], ops.dropUntil(firstTime()));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("the operator after one by name reads the items' type, with no annotation", () => {
       const result = Laned(
         ["a"],
-        Laned.dropUntil(isLong),
-        Laned.map((text) => text.toUpperCase()),
+        ops.dropUntil(isLong),
+        ops.map((text) => text.toUpperCase()),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
@@ -1619,18 +1680,18 @@ describe("a callback passed by name that takes more than the items", () => {
     test("the operator after one in a definition reads the items' type, with no annotation", () => {
       const result = Laned(
         ["a"],
-        Laned.dropUntil({ init: () => isLong }),
-        Laned.map((text) => text.toUpperCase()),
+        ops.dropUntil({ init: () => isLong }),
+        ops.map((text) => text.toUpperCase()),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
-    test("in a Laned.compose it keeps the items' type", () => {
+    test("in a compose it keeps the items' type", () => {
       const result = Laned(
         ["a"],
-        Laned.compose(
-          Laned.dropUntil(isLong),
-          Laned.map((text) => text.toUpperCase()),
+        compose(
+          ops.dropUntil(isLong),
+          ops.map((text) => text.toUpperCase()),
         ),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
@@ -1639,7 +1700,7 @@ describe("a callback passed by name that takes more than the items", () => {
     test("a predicate written inline that TypeScript reads as a type guard narrows nothing either", () => {
       const result = Laned(
         [1, "a", null],
-        Laned.dropUntil((item) => typeof item === "string"),
+        ops.dropUntil((item) => typeof item === "string"),
       );
       expectTypeOf(result).toEqualTypeOf<
         ILanedPipeline<string | number | null>
@@ -1647,7 +1708,7 @@ describe("a callback passed by name that takes more than the items", () => {
     });
 
     test("Boolean passed by name keeps the items' type", () => {
-      const result = Laned([0, 1, 2], Laned.dropUntil(Boolean));
+      const result = Laned([0, 1, 2], ops.dropUntil(Boolean));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
     });
 
@@ -1655,14 +1716,14 @@ describe("a callback passed by name that takes more than the items", () => {
       function through<T>(items: T[]) {
         return Laned(
           items,
-          Laned.dropUntil((item) => Boolean(item)),
+          ops.dropUntil((item) => Boolean(item)),
         );
       }
       expectTypeOf(through(["a"])).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("a type guard passed by name narrows nothing: dropUntil gives items it is falsy for too", () => {
-      const result = Laned([1, "a", null], Laned.dropUntil(isString));
+      const result = Laned([1, "a", null], ops.dropUntil(isString));
       expectTypeOf(result).toEqualTypeOf<
         ILanedPipeline<string | number | null>
       >();
@@ -1671,32 +1732,32 @@ describe("a callback passed by name that takes more than the items", () => {
     test("a predicate written inline still gets the items' type", () => {
       const sync = Laned(
         [{ id: 1 }],
-        Laned.dropUntil((user) => user.id > 0),
+        ops.dropUntil((user) => user.id > 0),
       );
       expectTypeOf(sync).toEqualTypeOf<ILanedPipeline<{ id: number }>>();
       const awaited = Laned(
         [{ id: 1 }],
-        Laned.dropUntil(async (user, index) => user.id > index),
+        ops.dropUntil(async (user, index) => user.id > index),
       );
       expectTypeOf(awaited).toEqualTypeOf<ILanedPipeline<{ id: number }>>();
       const defined = Laned(
         [{ id: 1 }],
-        Laned.dropUntil({ init: () => (user) => user.id > 0 }),
+        ops.dropUntil({ init: () => (user) => user.id > 0 }),
       );
       expectTypeOf(defined).toEqualTypeOf<ILanedPipeline<{ id: number }>>();
     });
 
     test("kept in a variable, it still takes its type from its parameter", () => {
-      const byName = Laned.dropUntil(isLong);
+      const byName = ops.dropUntil(isLong);
       expectTypeOf(byName).toEqualTypeOf<ICreateOperator<Sized>>();
-      const defined = Laned.dropUntil({ init: () => isLong });
+      const defined = ops.dropUntil({ init: () => isLong });
       expectTypeOf(defined).toEqualTypeOf<ICreateOperator<Sized>>();
-      const inline = Laned.dropUntil((n: number) => n > 0);
+      const inline = ops.dropUntil((n: number) => n > 0);
       expectTypeOf(inline).toEqualTypeOf<ICreateOperator<number>>();
     });
 
     test("a generic function by name, kept in a variable, is still an operator for any items", () => {
-      const kept = Laned.dropUntil(isTruthy);
+      const kept = ops.dropUntil(isTruthy);
       expectTypeOf(kept).toExtend<ICreateOperator<string>>();
       expectTypeOf(kept).toExtend<ICreateOperator<number>>();
     });
@@ -1705,31 +1766,31 @@ describe("a callback passed by name that takes more than the items", () => {
       Laned(
         ["a"],
         // @ts-expect-error the source gives strings
-        Laned.dropUntil((n: number) => n > 0),
+        ops.dropUntil((n: number) => n > 0),
       );
       Laned(
         ["a"],
         // @ts-expect-error the source gives strings
-        Laned.dropUntil(isPositive),
+        ops.dropUntil(isPositive),
       );
       Laned(
         ["a"],
         // @ts-expect-error the source gives strings
-        Laned.dropUntil({ init: () => isPositive }),
+        ops.dropUntil({ init: () => isPositive }),
       );
     });
   });
 
   describe("batch", () => {
     test("a predicate that takes less than strings, by name, gives groups of the items' type", () => {
-      const result = Laned(["a"], Laned.batch(sameLength));
+      const result = Laned(["a"], ops.batch(sameLength));
       expectTypeOf(result).toEqualTypeOf<
         ILanedPipeline<[string, ...string[]]>
       >();
     });
 
     test("a predicate that takes less than strings, in a definition, gives groups of the items' type", () => {
-      const result = Laned(["a"], Laned.batch({ init: () => sameLength }));
+      const result = Laned(["a"], ops.batch({ init: () => sameLength }));
       expectTypeOf(result).toEqualTypeOf<
         ILanedPipeline<[string, ...string[]]>
       >();
@@ -1738,7 +1799,7 @@ describe("a callback passed by name that takes more than the items", () => {
     test("a callback written inline with a type on its parameter gives groups of the items' type", () => {
       const result = Laned(
         ["a"],
-        Laned.batch((group: unknown[], next: unknown) => group[0] === next),
+        ops.batch((group: unknown[], next: unknown) => group[0] === next),
       );
       expectTypeOf(result).toEqualTypeOf<
         ILanedPipeline<[string, ...string[]]>
@@ -1746,7 +1807,7 @@ describe("a callback passed by name that takes more than the items", () => {
     });
 
     test("a definition a helper returns, with its type fixed, gives groups of the items' type", () => {
-      const result = Laned(["a"], Laned.batch(sameAsLast()));
+      const result = Laned(["a"], ops.batch(sameAsLast()));
       expectTypeOf(result).toEqualTypeOf<
         ILanedPipeline<[string, ...string[]]>
       >();
@@ -1755,8 +1816,8 @@ describe("a callback passed by name that takes more than the items", () => {
     test("the operator after one by name reads groups of the items' type, with no annotation", () => {
       const result = Laned(
         ["a"],
-        Laned.batch(sameLength),
-        Laned.map((group) => group[0].toUpperCase()),
+        ops.batch(sameLength),
+        ops.map((group) => group[0].toUpperCase()),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
@@ -1764,18 +1825,18 @@ describe("a callback passed by name that takes more than the items", () => {
     test("the operator after one in a definition reads groups of the items' type, with no annotation", () => {
       const result = Laned(
         ["a"],
-        Laned.batch({ init: () => sameLength }),
-        Laned.map((group) => group[0].toUpperCase()),
+        ops.batch({ init: () => sameLength }),
+        ops.map((group) => group[0].toUpperCase()),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
-    test("in a Laned.compose it gives groups of the items' type", () => {
+    test("in a compose it gives groups of the items' type", () => {
       const result = Laned(
         ["a"],
-        Laned.compose(
-          Laned.batch(sameLength),
-          Laned.map((group) => group[0].toUpperCase()),
+        compose(
+          ops.batch(sameLength),
+          ops.map((group) => group[0].toUpperCase()),
         ),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
@@ -1784,19 +1845,19 @@ describe("a callback passed by name that takes more than the items", () => {
     test("a predicate written inline still gets the items' type", () => {
       const sync = Laned(
         ["a"],
-        Laned.batch((group, next) => group[0].length === next.length),
+        ops.batch((group, next) => group[0].length === next.length),
       );
       expectTypeOf(sync).toEqualTypeOf<ILanedPipeline<[string, ...string[]]>>();
       const awaited = Laned(
         ["a"],
-        Laned.batch(async (group, next, index) => group[index] === next.trim()),
+        ops.batch(async (group, next, index) => group[index] === next.trim()),
       );
       expectTypeOf(awaited).toEqualTypeOf<
         ILanedPipeline<[string, ...string[]]>
       >();
       const defined = Laned(
         ["a"],
-        Laned.batch({ init: () => (group, next) => group[0] === next.trim() }),
+        ops.batch({ init: () => (group, next) => group[0] === next.trim() }),
       );
       expectTypeOf(defined).toEqualTypeOf<
         ILanedPipeline<[string, ...string[]]>
@@ -1804,22 +1865,22 @@ describe("a callback passed by name that takes more than the items", () => {
     });
 
     test("kept in a variable, it still takes its type from its parameters", () => {
-      const byName = Laned.batch(sameLength);
+      const byName = ops.batch(sameLength);
       expectTypeOf(byName).toEqualTypeOf<
         ICreateOperator<Sized, [Sized, ...Sized[]]>
       >();
-      const defined = Laned.batch({ init: () => sameLength });
+      const defined = ops.batch({ init: () => sameLength });
       expectTypeOf(defined).toEqualTypeOf<
         ICreateOperator<Sized, [Sized, ...Sized[]]>
       >();
-      const inline = Laned.batch((group: number[]) => group.length < 2);
+      const inline = ops.batch((group: number[]) => group.length < 2);
       expectTypeOf(inline).toEqualTypeOf<
         ICreateOperator<number, [number, ...number[]]>
       >();
     });
 
     test("a generic function by name, kept in a variable, is still an operator for any items", () => {
-      const kept = Laned.batch(sameAsFirst);
+      const kept = ops.batch(sameAsFirst);
       expectTypeOf(kept).toExtend<
         ICreateOperator<string, [string, ...string[]]>
       >();
@@ -1832,17 +1893,17 @@ describe("a callback passed by name that takes more than the items", () => {
       Laned(
         ["a"],
         // @ts-expect-error the source gives strings
-        Laned.batch((group: number[], next: number) => group[0] === next),
+        ops.batch((group: number[], next: number) => group[0] === next),
       );
       Laned(
         ["a"],
         // @ts-expect-error the source gives strings
-        Laned.batch(ascending),
+        ops.batch(ascending),
       );
       Laned(
         ["a"],
         // @ts-expect-error the source gives strings
-        Laned.batch({ init: () => ascending }),
+        ops.batch({ init: () => ascending }),
       );
     });
   });
@@ -1852,9 +1913,9 @@ describe("what doesn't type-check", () => {
   test("an operator that doesn't take what the one before it gives", () => {
     Laned(
       [1],
-      Laned.map((n) => String(n)),
+      ops.map((n) => String(n)),
       // @ts-expect-error the step before gives strings
-      Laned.map((n: number) => n + 1),
+      ops.map((n: number) => n + 1),
     );
   });
 

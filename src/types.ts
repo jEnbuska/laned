@@ -36,7 +36,7 @@ export type ILanedConcurrent =
  * const controller = new AbortController();
  * const load = (url: string) => fetch(url, { signal: controller.signal });
  *
- * Laned(urls, Laned.map(load), {
+ * Laned(urls, ops.map(load), {
  *   concurrent: [4, "unordered"],
  *   signal: controller.signal,
  * });
@@ -107,7 +107,7 @@ export interface ILanedPipeline<T> {
    *
    * @example
    * ```ts
-   * await Laned([1, 2, 3], Laned.map((n) => n * 2)).toArray();
+   * await Laned([1, 2, 3], ops.map((n) => n * 2)).toArray();
    * // => [2, 4, 6]
    * ```
    */
@@ -252,7 +252,7 @@ export interface ILanedPipeline<T> {
    *
    * @example
    * ```ts
-   * await Laned([3, 1, 2], Laned.filter((n) => n > 1)).count();
+   * await Laned([3, 1, 2], ops.filter((n) => n > 1)).count();
    * // => 2
    * ```
    */
@@ -350,7 +350,7 @@ export interface ILanedPipeline<T> {
    * Calls `callback` with each item, and resolves when all are read.
    *
    * @param callback Called with each item and its index. It is sync: to
-   *   await something for each item, use `Laned.tap` and `consume()`.
+   *   await something for each item, use `ops.tap` and `consume()`.
    * @example
    * ```ts
    * await Laned(["a", "b"]).forEach((item, index) => console.log(index, item));
@@ -366,7 +366,7 @@ export interface ILanedPipeline<T> {
    *
    * @example
    * ```ts
-   * await Laned(files, Laned.tap((file) => upload(file))).consume();
+   * await Laned(files, ops.tap((file) => upload(file))).consume();
    * ```
    */
   consume(): Promise<void>;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { Laned, type IStatefulCallback } from "../src/index.ts";
+import { Laned, ops, compose, type IStatefulCallback } from "../src/index.ts";
 import { later, sources, tracked } from "./utils.ts";
 
 // A callback with state: an operator's callback given as a definition,
@@ -49,20 +49,20 @@ describe.each(sources)(
     test("scan in map gives the running total", async () => {
       const result = pipe(
         [1, 2, 3, 4, 5, 6],
-        Laned.map(scan((sum: number, n: number) => sum + n, 0)),
+        ops.map(scan((sum: number, n: number) => sum + n, 0)),
       );
       expect(await result.toArray()).toEqual([1, 3, 6, 10, 15, 21]);
     });
 
     test("distinct in filter gives the first of each item", async () => {
-      const result = pipe([1, 2, 1, 3, 2], Laned.filter(distinct<number>()));
+      const result = pipe([1, 2, 1, 3, 2], ops.filter(distinct<number>()));
       expect(await result.toArray()).toEqual([1, 2, 3]);
     });
 
     test("distinctBy in filter gives the first item with each key", async () => {
       const result = pipe(
         [{ id: 1 }, { id: 2 }, { id: 1 }],
-        Laned.filter(distinctBy((user: { id: number }) => user.id)),
+        ops.filter(distinctBy((user: { id: number }) => user.id)),
       );
       expect(await result.toArray()).toEqual([{ id: 1 }, { id: 2 }]);
     });
@@ -75,13 +75,13 @@ describe("the state starts again for each Laned(…)", () => {
       let sum = 0;
       return (n: number) => (sum += n);
     };
-    const runningTotal = Laned.map(total());
+    const runningTotal = ops.map(total());
     expect(await Laned([1, 2, 3], runningTotal).toArray()).toEqual([1, 3, 6]);
     expect(await Laned([1, 2, 3], runningTotal).toArray()).toEqual([7, 9, 12]);
   });
 
   test("map: a definition kept in a variable starts from the beginning", async () => {
-    const runningTotal = Laned.map({
+    const runningTotal = ops.map({
       init: () => {
         let sum = 0;
         return (n: number) => (sum += n);
@@ -92,7 +92,7 @@ describe("the state starts again for each Laned(…)", () => {
   });
 
   test("filter: a definition kept in a variable starts from the beginning", async () => {
-    const firstOfEach = Laned.filter({
+    const firstOfEach = ops.filter({
       init: () => {
         const seen = new Set<number>();
         return (n: number) => seen.size < seen.add(n).size;
@@ -104,7 +104,7 @@ describe("the state starts again for each Laned(…)", () => {
 
   test("tap: a definition kept in a variable starts from the beginning", async () => {
     const seen: string[] = [];
-    const numbered = Laned.tap({
+    const numbered = ops.tap({
       init: () => {
         let count = 0;
         return (text: string) => seen.push(`${++count}:${text}`);
@@ -116,7 +116,7 @@ describe("the state starts again for each Laned(…)", () => {
   });
 
   test("flatMap: a definition kept in a variable starts from the beginning", async () => {
-    const oneMoreEachTime = Laned.flatMap({
+    const oneMoreEachTime = ops.flatMap({
       init: () => {
         let count = 0;
         return (text: string) => Array<string>(++count).fill(text);
@@ -129,7 +129,7 @@ describe("the state starts again for each Laned(…)", () => {
   });
 
   test("mapPairwise: a definition kept in a variable starts from the beginning", async () => {
-    const climbedSoFar = Laned.mapPairwise({
+    const climbedSoFar = ops.mapPairwise({
       init: () => {
         let total = 0;
         return (previous: number, next: number) => (total += next - previous);
@@ -140,7 +140,7 @@ describe("the state starts again for each Laned(…)", () => {
   });
 
   test("takeWhile: a definition kept in a variable starts from the beginning", async () => {
-    const whileSumIsUnderSix = Laned.takeWhile({
+    const whileSumIsUnderSix = ops.takeWhile({
       init: () => {
         let sum = 0;
         return (n: number) => (sum += n) < 6;
@@ -153,7 +153,7 @@ describe("the state starts again for each Laned(…)", () => {
   });
 
   test("takeUntil: a definition kept in a variable starts from the beginning", async () => {
-    const untilSumIsSix = Laned.takeUntil({
+    const untilSumIsSix = ops.takeUntil({
       init: () => {
         let sum = 0;
         return (n: number) => (sum += n) >= 6;
@@ -166,7 +166,7 @@ describe("the state starts again for each Laned(…)", () => {
   });
 
   test("dropWhile: a definition kept in a variable starts from the beginning", async () => {
-    const whileSumIsUnderSix = Laned.dropWhile({
+    const whileSumIsUnderSix = ops.dropWhile({
       init: () => {
         let sum = 0;
         return (n: number) => (sum += n) < 6;
@@ -179,7 +179,7 @@ describe("the state starts again for each Laned(…)", () => {
   });
 
   test("dropUntil: a definition kept in a variable starts from the beginning", async () => {
-    const untilSumIsSix = Laned.dropUntil({
+    const untilSumIsSix = ops.dropUntil({
       init: () => {
         let sum = 0;
         return (n: number) => (sum += n) >= 6;
@@ -192,7 +192,7 @@ describe("the state starts again for each Laned(…)", () => {
   });
 
   test("batch: a definition kept in a variable starts from the beginning", async () => {
-    const eachGroupOneLonger = Laned.batch({
+    const eachGroupOneLonger = ops.batch({
       init: () => {
         let size = 1;
         return (group: number[]) => {
@@ -211,10 +211,10 @@ describe("the state starts again for each Laned(…)", () => {
     expect(second).toEqual([[1], [2, 3], [4, 5, 6]]);
   });
 
-  test("a Laned.compose kept in a variable starts from the beginning", async () => {
-    const totalsOnce = Laned.compose(
-      Laned.map(scan((sum: number, n: number) => sum + n, 0)),
-      Laned.filter(distinct()),
+  test("a compose kept in a variable starts from the beginning", async () => {
+    const totalsOnce = compose(
+      ops.map(scan((sum: number, n: number) => sum + n, 0)),
+      ops.filter(distinct()),
     );
     expect(await Laned([1, 0, 2], totalsOnce).toArray()).toEqual([1, 3]);
     expect(await Laned([1, 0, 2], totalsOnce).toArray()).toEqual([1, 3]);
@@ -229,8 +229,8 @@ describe("the state starts again for each Laned(…)", () => {
     };
     const result = Laned(
       ["a", "b", "c", "d"],
-      Laned.filter(everySecondCall),
-      Laned.map(everySecondCall),
+      ops.filter(everySecondCall),
+      ops.map(everySecondCall),
     );
     expect(await result.toArray()).toEqual([true, false]);
   });
@@ -239,7 +239,7 @@ describe("the state starts again for each Laned(…)", () => {
 describe("init is called once for each Laned(…), when that is called", () => {
   const counted = () => {
     const log = { inits: 0 };
-    const operator = Laned.map({
+    const operator = ops.map({
       init: () => {
         log.inits++;
         return (n: number) => n * 2;
@@ -271,7 +271,7 @@ describe("init is called once for each Laned(…), when that is called", () => {
   });
 
   test("what it throws is thrown by Laned(…), and the source is not read", () => {
-    const failing = Laned.map({
+    const failing = ops.map({
       init: (): ((n: number) => number) => {
         throw new Error("no");
       },
@@ -289,10 +289,10 @@ describe("init is called once for each Laned(…), when that is called", () => {
         return (n: number) => (sum += n);
       },
     };
-    const first = Laned([1, 2, 3], Laned.map(fromTen));
+    const first = Laned([1, 2, 3], ops.map(fromTen));
     expect(await first.toArray()).toEqual([11, 13, 16]);
     fromTen.start = 20;
-    const second = Laned([1, 2, 3], Laned.map(fromTen));
+    const second = Laned([1, 2, 3], ops.map(fromTen));
     expect(await second.toArray()).toEqual([21, 23, 26]);
   });
 });
@@ -323,21 +323,21 @@ describe("maxConcurrent: how many of the callback's calls run at once", () => {
   describe("without it: as many as the pipeline has", () => {
     test("one item at a time: one call at once, and the totals", async () => {
       const { calls, definition } = slowTotal();
-      const result = Laned(numbers, Laned.map(definition));
+      const result = Laned(numbers, ops.map(definition));
       expect(await result.toArray()).toEqual(totals);
       expect(calls.most).toBe(1);
     });
 
     test("concurrent 4, many-per-step: four calls at once, which overwrite each other's sum", async () => {
       const { calls, definition } = slowTotal();
-      const result = Laned(numbers, Laned.map(definition), { concurrent: 4 });
+      const result = Laned(numbers, ops.map(definition), { concurrent: 4 });
       expect(await result.toArray()).not.toEqual(totals);
       expect(calls.most).toBe(4);
     });
 
     test("concurrent 4, unordered: four calls at once", async () => {
       const { calls, definition } = slowTotal();
-      const result = Laned(numbers, Laned.map(definition), {
+      const result = Laned(numbers, ops.map(definition), {
         concurrent: [4, "unordered"],
       });
       expect(await result.toArray()).not.toEqual(totals);
@@ -346,7 +346,7 @@ describe("maxConcurrent: how many of the callback's calls run at once", () => {
 
     test("concurrent 4, one-per-step: one call at once, as every operator has there", async () => {
       const { calls, definition } = slowTotal();
-      const result = Laned(numbers, Laned.map(definition), {
+      const result = Laned(numbers, ops.map(definition), {
         concurrent: [4, "one-per-step"],
       });
       expect(await result.toArray()).toEqual(totals);
@@ -357,21 +357,21 @@ describe("maxConcurrent: how many of the callback's calls run at once", () => {
   describe("maxConcurrent: 2", () => {
     test("one item at a time: one call at once, since the pipeline has no more", async () => {
       const { calls, definition } = slowTotal(2);
-      const result = Laned(numbers, Laned.map(definition));
+      const result = Laned(numbers, ops.map(definition));
       expect(await result.toArray()).toEqual(totals);
       expect(calls.most).toBe(1);
     });
 
     test("concurrent 4, many-per-step: two calls at once, and every item is given", async () => {
       const { calls, definition } = slowTotal(2);
-      const result = Laned(numbers, Laned.map(definition), { concurrent: 4 });
+      const result = Laned(numbers, ops.map(definition), { concurrent: 4 });
       expect(await result.toArray()).toHaveLength(8);
       expect(calls.most).toBe(2);
     });
 
     test("concurrent 4, unordered: two calls at once, and every item is given", async () => {
       const { calls, definition } = slowTotal(2);
-      const result = Laned(numbers, Laned.map(definition), {
+      const result = Laned(numbers, ops.map(definition), {
         concurrent: [4, "unordered"],
       });
       expect(await result.toArray()).toHaveLength(8);
@@ -380,7 +380,7 @@ describe("maxConcurrent: how many of the callback's calls run at once", () => {
 
     test("concurrent 4, one-per-step: one call at once", async () => {
       const { calls, definition } = slowTotal(2);
-      const result = Laned(numbers, Laned.map(definition), {
+      const result = Laned(numbers, ops.map(definition), {
         concurrent: [4, "one-per-step"],
       });
       expect(await result.toArray()).toEqual(totals);
@@ -392,13 +392,13 @@ describe("maxConcurrent: how many of the callback's calls run at once", () => {
       const loading = { now: 0, most: 0 };
       const result = Laned(
         numbers,
-        Laned.map(async (n) => {
+        ops.map(async (n) => {
           loading.most = Math.max(loading.most, ++loading.now);
           await later(undefined, 3);
           loading.now--;
           return n;
         }),
-        Laned.map(definition),
+        ops.map(definition),
         { concurrent: 4 },
       );
       expect(await result.toArray()).toHaveLength(8);
@@ -410,7 +410,7 @@ describe("maxConcurrent: how many of the callback's calls run at once", () => {
   describe("maxConcurrent: 4, above the pipeline's concurrent", () => {
     test("concurrent 2, many-per-step: two calls at once, the pipeline's", async () => {
       const { calls, definition } = slowTotal(4);
-      const result = Laned(numbers, Laned.map(definition), { concurrent: 2 });
+      const result = Laned(numbers, ops.map(definition), { concurrent: 2 });
       expect(await result.toArray()).toHaveLength(8);
       expect(calls.most).toBe(2);
     });
@@ -419,21 +419,21 @@ describe("maxConcurrent: how many of the callback's calls run at once", () => {
   describe("maxConcurrent: 1", () => {
     test("one item at a time: one call at once, and the totals", async () => {
       const { calls, definition } = slowTotal(1);
-      const result = Laned(numbers, Laned.map(definition));
+      const result = Laned(numbers, ops.map(definition));
       expect(await result.toArray()).toEqual(totals);
       expect(calls.most).toBe(1);
     });
 
     test("concurrent 4, many-per-step: one call at once, and the totals", async () => {
       const { calls, definition } = slowTotal(1);
-      const result = Laned(numbers, Laned.map(definition), { concurrent: 4 });
+      const result = Laned(numbers, ops.map(definition), { concurrent: 4 });
       expect(await result.toArray()).toEqual(totals);
       expect(calls.most).toBe(1);
     });
 
     test("concurrent 4, unordered: one call at once, and the totals", async () => {
       const { calls, definition } = slowTotal(1);
-      const result = Laned(numbers, Laned.map(definition), {
+      const result = Laned(numbers, ops.map(definition), {
         concurrent: [4, "unordered"],
       });
       expect(await result.toArray()).toEqual(totals);
@@ -442,7 +442,7 @@ describe("maxConcurrent: how many of the callback's calls run at once", () => {
 
     test("concurrent 4, one-per-step: one call at once, and the totals", async () => {
       const { calls, definition } = slowTotal(1);
-      const result = Laned(numbers, Laned.map(definition), {
+      const result = Laned(numbers, ops.map(definition), {
         concurrent: [4, "one-per-step"],
       });
       expect(await result.toArray()).toEqual(totals);
@@ -455,7 +455,7 @@ describe("maxConcurrent: how many of the callback's calls run at once", () => {
       const calls = { now: 0, most: 0 };
       const result = Laned(
         numbers,
-        Laned.takeWhile({
+        ops.takeWhile({
           maxConcurrent: 3,
           init: () => async (n: number) => {
             calls.most = Math.max(calls.most, ++calls.now);
@@ -474,7 +474,7 @@ describe("maxConcurrent: how many of the callback's calls run at once", () => {
       const calls = { now: 0, most: 0 };
       const result = Laned(
         numbers,
-        Laned.takeUntil({
+        ops.takeUntil({
           maxConcurrent: 3,
           init: () => async (n: number) => {
             calls.most = Math.max(calls.most, ++calls.now);
@@ -493,7 +493,7 @@ describe("maxConcurrent: how many of the callback's calls run at once", () => {
       const calls = { now: 0, most: 0 };
       const result = Laned(
         numbers,
-        Laned.dropWhile({
+        ops.dropWhile({
           maxConcurrent: 3,
           init: () => async (n: number) => {
             calls.most = Math.max(calls.most, ++calls.now);
@@ -512,7 +512,7 @@ describe("maxConcurrent: how many of the callback's calls run at once", () => {
       const calls = { now: 0, most: 0 };
       const result = Laned(
         numbers,
-        Laned.dropUntil({
+        ops.dropUntil({
           maxConcurrent: 3,
           init: () => async (n: number) => {
             calls.most = Math.max(calls.most, ++calls.now);
@@ -531,7 +531,7 @@ describe("maxConcurrent: how many of the callback's calls run at once", () => {
       const calls = { now: 0, most: 0 };
       const result = Laned(
         numbers,
-        Laned.batch({
+        ops.batch({
           maxConcurrent: 3,
           init: () => async (group: number[]) => {
             calls.most = Math.max(calls.most, ++calls.now);
@@ -557,7 +557,7 @@ describe("a definition that is wrong", () => {
   const wrong = (definition: unknown) => definition as IStatefulCallback<any>;
 
   test("an object with no init is a TypeError where it is written", () => {
-    const create = () => Laned.map(wrong({}));
+    const create = () => ops.map(wrong({}));
     expect(create).toThrow(TypeError);
     expect(create).toThrow(
       "map(mapper): mapper must be a function, but got [object Object]",
@@ -565,7 +565,7 @@ describe("a definition that is wrong", () => {
   });
 
   test("an init that is no function is a TypeError where it is written", () => {
-    const create = () => Laned.filter(wrong({ init: 5 }));
+    const create = () => ops.filter(wrong({ init: 5 }));
     expect(create).toThrow(TypeError);
     expect(create).toThrow(
       "filter(predicate.init): predicate.init must be a function, but got 5",
@@ -574,7 +574,7 @@ describe("a definition that is wrong", () => {
 
   test("a maxConcurrent of 0 is a RangeError where it is written", () => {
     const create = () =>
-      Laned.tap(wrong({ init: () => () => true, maxConcurrent: 0 }));
+      ops.tap(wrong({ init: () => () => true, maxConcurrent: 0 }));
     expect(create).toThrow(RangeError);
     expect(create).toThrow(
       "tap(callback): callback.maxConcurrent must be an integer from 1 to 50, but got 0",
@@ -583,7 +583,7 @@ describe("a definition that is wrong", () => {
 
   test("a maxConcurrent of 51, one more than a pipeline's concurrent can be, is a RangeError where it is written", () => {
     const create = () =>
-      Laned.map(wrong({ init: () => () => true, maxConcurrent: 51 }));
+      ops.map(wrong({ init: () => () => true, maxConcurrent: 51 }));
     expect(create).toThrow(RangeError);
     expect(create).toThrow(
       "map(mapper): mapper.maxConcurrent must be an integer from 1 to 50, but got 51",
@@ -592,7 +592,7 @@ describe("a definition that is wrong", () => {
 
   test("a maxConcurrent that is a fraction is a RangeError where it is written", () => {
     const create = () =>
-      Laned.mapPairwise(wrong({ init: () => () => true, maxConcurrent: 1.5 }));
+      ops.mapPairwise(wrong({ init: () => () => true, maxConcurrent: 1.5 }));
     expect(create).toThrow(RangeError);
     expect(create).toThrow(
       "mapPairwise(mapper): mapper.maxConcurrent must be an integer from 1 to 50, but got 1.5",
@@ -601,7 +601,7 @@ describe("a definition that is wrong", () => {
 
   test("a maxConcurrent that is a string is a RangeError where it is written", () => {
     const create = () =>
-      Laned.filter(wrong({ init: () => () => true, maxConcurrent: "2" }));
+      ops.filter(wrong({ init: () => () => true, maxConcurrent: "2" }));
     expect(create).toThrow(RangeError);
     expect(create).toThrow(
       'filter(predicate): predicate.maxConcurrent must be an integer from 1 to 50, but got "2"',
@@ -610,7 +610,7 @@ describe("a definition that is wrong", () => {
 
   test("takeWhile, which has one copy anyway, refuses a wrong maxConcurrent too", () => {
     const create = () =>
-      Laned.takeWhile(wrong({ init: () => () => true, maxConcurrent: 0 }));
+      ops.takeWhile(wrong({ init: () => () => true, maxConcurrent: 0 }));
     expect(create).toThrow(RangeError);
     expect(create).toThrow(
       "takeWhile(predicate): predicate.maxConcurrent must be an integer from 1 to 50, but got 0",
@@ -618,7 +618,7 @@ describe("a definition that is wrong", () => {
   });
 
   test("an init that returns no function is a TypeError when Laned(…) is called, and the source is not read", () => {
-    const operator = Laned.flatMap(wrong({ init: () => 5 }));
+    const operator = ops.flatMap(wrong({ init: () => 5 }));
     const { source, log } = tracked([1, 2]);
     const create = () => Laned(source, operator);
     expect(create).toThrow(TypeError);

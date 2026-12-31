@@ -21,11 +21,11 @@ import type { ICreateOperator } from "../protocol.ts";
  *   definition.
  * @example
  * ```ts
- * await Laned([1, 2, 3], Laned.map((n) => n * 2)).toArray();
+ * await Laned([1, 2, 3], ops.map((n) => n * 2)).toArray();
  * // => [2, 4, 6]
  *
  * // An async mapper is awaited, here three at a time:
- * await Laned(ids, Laned.map((id) => loadUser(id)), {
+ * await Laned(ids, ops.map((id) => loadUser(id)), {
  *   concurrent: 3,
  * }).toArray();
  * ```

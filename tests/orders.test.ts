@@ -1,12 +1,18 @@
 import { describe, expect, test } from "vitest";
-import { Laned, type ICreateOperator, type ILanedOrder } from "../src/index.ts";
+import {
+  Laned,
+  ops,
+  compose,
+  type ICreateOperator,
+  type ILanedOrder,
+} from "../src/index.ts";
 import { gathered, later, range, tracked, trackedAsync } from "./utils.ts";
 
 // The `order` option: which items may overtake which. `compose.test.ts` has
 // the default, "unordered".
 
 const wait = (n: number) => later(n, n);
-const waitOperator = () => Laned.map(wait);
+const waitOperator = () => ops.map(wait);
 
 /** A mapper that takes `ms(n)` and notes when each item starts and ends. */
 function notingOperator(
@@ -14,7 +20,7 @@ function notingOperator(
   log: string[],
   ms: (n: number) => number,
 ) {
-  return Laned.map(async (n: number) => {
+  return ops.map(async (n: number) => {
     log.push(`${name} ${n} starts`);
     await later(undefined, ms(n));
     log.push(`${name} ${n} ends`);
@@ -24,7 +30,7 @@ function notingOperator(
 
 /** A mapper that throws `error` at the item `at`, and gives the others on. */
 function failAtItem(at: number, error: unknown) {
-  return Laned.map((n: number) => {
+  return ops.map((n: number) => {
     if (n === at) throw error;
     return n;
   });
@@ -46,7 +52,7 @@ describe("the orders that keep the source's order", () => {
   describe("items that take different times", () => {
     test("concurrent 3 in many-per-step gives them in the source's order, in a `compose` and outside one", async () => {
       const source = [30, 5, 20, 1, 10];
-      const block = Laned.compose(waitOperator());
+      const block = compose(waitOperator());
       const inBlock = Laned(source, block, {
         concurrent: [3, "many-per-step"],
       });
@@ -59,7 +65,7 @@ describe("the orders that keep the source's order", () => {
 
     test("concurrent 3 in one-per-step gives them in the source's order, in a `compose` and outside one", async () => {
       const source = [30, 5, 20, 1, 10];
-      const block = Laned.compose(waitOperator());
+      const block = compose(waitOperator());
       const inBlock = Laned(source, block, {
         concurrent: [3, "one-per-step"],
       });
@@ -76,8 +82,8 @@ describe("the orders that keep the source's order", () => {
       const result = Laned(
         [30, 5, 20, 1, 10],
         waitOperator(),
-        Laned.filter((n) => later(n !== 20, 30 - n)),
-        Laned.flatMap((n) => [n, -n]),
+        ops.filter((n) => later(n !== 20, 30 - n)),
+        ops.flatMap((n) => [n, -n]),
         { concurrent: [3, "many-per-step"] },
       ).toArray();
       expect(await result).toEqual([30, -30, 5, -5, 1, -1, 10, -10]);
@@ -87,8 +93,8 @@ describe("the orders that keep the source's order", () => {
       const result = Laned(
         [30, 5, 20, 1, 10],
         waitOperator(),
-        Laned.filter((n) => later(n !== 20, 30 - n)),
-        Laned.flatMap((n) => [n, -n]),
+        ops.filter((n) => later(n !== 20, 30 - n)),
+        ops.flatMap((n) => [n, -n]),
         { concurrent: [3, "one-per-step"] },
       ).toArray();
       expect(await result).toEqual([30, -30, 5, -5, 1, -1, 10, -10]);
@@ -98,7 +104,7 @@ describe("the orders that keep the source's order", () => {
   describe("a callback that throws while an earlier item is in a later callback", () => {
     const error = new Error("2");
     const slowOperator = (ended: number[]) =>
-      Laned.map(async (n: number) => {
+      ops.map(async (n: number) => {
         await later(undefined, 20);
         ended.push(n);
         return n;
@@ -143,8 +149,8 @@ describe("the orders that keep the source's order", () => {
     test("concurrent 3 in many-per-step gives its error to the caller", async () => {
       const pipeline = Laned(
         [1, 2, 3],
-        Laned.map((n) => (n === 2 ? Promise.reject(n) : n)),
-        Laned.map((n) => later(n, 10)),
+        ops.map((n) => (n === 2 ? Promise.reject(n) : n)),
+        ops.map((n) => later(n, 10)),
         { concurrent: [3, "many-per-step"] },
       );
       await expect(pipeline.first()).rejects.toBe(2);
@@ -153,8 +159,8 @@ describe("the orders that keep the source's order", () => {
     test("concurrent 3 in one-per-step gives its error to the caller", async () => {
       const pipeline = Laned(
         [1, 2, 3],
-        Laned.map((n) => (n === 2 ? Promise.reject(n) : n)),
-        Laned.map((n) => later(n, 10)),
+        ops.map((n) => (n === 2 ? Promise.reject(n) : n)),
+        ops.map((n) => later(n, 10)),
         { concurrent: [3, "one-per-step"] },
       );
       await expect(pipeline.first()).rejects.toBe(2);
@@ -169,8 +175,8 @@ describe("the orders that keep the source's order", () => {
       const result = Laned(
         source,
         failAtItem(3, new Error("read ahead")),
-        Laned.map((n) => later(n, 5)),
-        Laned.take(2),
+        ops.map((n) => later(n, 5)),
+        ops.take(2),
         { concurrent: [4, "many-per-step"] },
       ).toArray();
       await expect(result).rejects.toThrow("read ahead");
@@ -183,8 +189,8 @@ describe("the orders that keep the source's order", () => {
       const result = Laned(
         source,
         failAtItem(3, new Error("read ahead")),
-        Laned.map((n) => later(n, 5)),
-        Laned.take(2),
+        ops.map((n) => later(n, 5)),
+        ops.take(2),
         { concurrent: [4, "one-per-step"] },
       ).toArray();
       await expect(result).rejects.toThrow("read ahead");
@@ -200,8 +206,8 @@ describe("the orders that keep the source's order", () => {
       const result = Laned(
         source,
         failAtItem(6, new Error("never needed")),
-        Laned.map((n) => later(n, 5)),
-        Laned.take(2),
+        ops.map((n) => later(n, 5)),
+        ops.take(2),
         { concurrent: [4, "many-per-step"] },
       ).toArray();
       expect(await result).toEqual([1, 2]);
@@ -213,8 +219,8 @@ describe("the orders that keep the source's order", () => {
       const result = Laned(
         source,
         failAtItem(7, new Error("never needed")),
-        Laned.map((n) => later(n, 5)),
-        Laned.take(2),
+        ops.map((n) => later(n, 5)),
+        ops.take(2),
         { concurrent: [4, "many-per-step"] },
       ).toArray();
       expect(await result).toEqual([1, 2]);
@@ -226,8 +232,8 @@ describe("the orders that keep the source's order", () => {
       const result = Laned(
         source,
         failAtItem(8, new Error("never needed")),
-        Laned.map((n) => later(n, 5)),
-        Laned.take(2),
+        ops.map((n) => later(n, 5)),
+        ops.take(2),
         { concurrent: [4, "many-per-step"] },
       ).toArray();
       expect(await result).toEqual([1, 2]);
@@ -239,8 +245,8 @@ describe("the orders that keep the source's order", () => {
       const result = Laned(
         source,
         failAtItem(6, new Error("never needed")),
-        Laned.map((n) => later(n, 5)),
-        Laned.take(2),
+        ops.map((n) => later(n, 5)),
+        ops.take(2),
         { concurrent: [4, "one-per-step"] },
       ).toArray();
       expect(await result).toEqual([1, 2]);
@@ -252,8 +258,8 @@ describe("the orders that keep the source's order", () => {
       const result = Laned(
         source,
         failAtItem(7, new Error("never needed")),
-        Laned.map((n) => later(n, 5)),
-        Laned.take(2),
+        ops.map((n) => later(n, 5)),
+        ops.take(2),
         { concurrent: [4, "one-per-step"] },
       ).toArray();
       expect(await result).toEqual([1, 2]);
@@ -265,8 +271,8 @@ describe("the orders that keep the source's order", () => {
       const result = Laned(
         source,
         failAtItem(8, new Error("never needed")),
-        Laned.map((n) => later(n, 5)),
-        Laned.take(2),
+        ops.map((n) => later(n, 5)),
+        ops.take(2),
         { concurrent: [4, "one-per-step"] },
       ).toArray();
       expect(await result).toEqual([1, 2]);
@@ -279,8 +285,8 @@ describe("the orders that keep the source's order", () => {
       const { source, log } = tracked(range(Infinity));
       const result = Laned(
         source,
-        Laned.compose(Laned.map((n) => later(n, 5))),
-        Laned.take(2),
+        compose(ops.map((n) => later(n, 5))),
+        ops.take(2),
         { concurrent: [3, "many-per-step"] },
       );
       expect(await result.toArray()).toEqual([1, 2]);
@@ -292,8 +298,8 @@ describe("the orders that keep the source's order", () => {
       const { source, log } = tracked(range(Infinity));
       const result = Laned(
         source,
-        Laned.compose(Laned.map((n) => later(n, 5))),
-        Laned.take(2),
+        compose(ops.map((n) => later(n, 5))),
+        ops.take(2),
         { concurrent: [3, "one-per-step"] },
       );
       expect(await result.toArray()).toEqual([1, 2]);
@@ -336,8 +342,8 @@ describe("the orders that keep the source's order", () => {
 
   describe("an operator that holds its items to the end of the source", () => {
     const gatherOperator = () =>
-      Laned.compose(
-        Laned.map((n: number) => n),
+      compose(
+        ops.map((n: number) => n),
         gathered<number>(),
       );
 
@@ -367,8 +373,8 @@ describe("the orders that keep the source's order", () => {
   describe("a `compose` in a `compose`", () => {
     test("concurrent 3 in many-per-step works in itself, with a Promise, and from the beginning each time", async () => {
       const source = [12, 3, 8, 1];
-      const inner = Laned.compose(waitOperator());
-      const outer = Laned.compose(inner, waitOperator());
+      const inner = compose(waitOperator());
+      const outer = compose(inner, waitOperator());
       const first = Laned(source, outer, {
         concurrent: [3, "many-per-step"],
       });
@@ -377,7 +383,7 @@ describe("the orders that keep the source's order", () => {
         concurrent: [3, "many-per-step"],
       });
       expect(await again.toArray()).toEqual(source);
-      const resolved = Laned.compose(Laned.map(wait));
+      const resolved = compose(ops.map(wait));
       const withPromise = Laned(source, resolved, {
         concurrent: [3, "many-per-step"],
       });
@@ -386,8 +392,8 @@ describe("the orders that keep the source's order", () => {
 
     test("concurrent 3 in one-per-step works in itself, with a Promise, and from the beginning each time", async () => {
       const source = [12, 3, 8, 1];
-      const inner = Laned.compose(waitOperator());
-      const outer = Laned.compose(inner, waitOperator());
+      const inner = compose(waitOperator());
+      const outer = compose(inner, waitOperator());
       const first = Laned(source, outer, {
         concurrent: [3, "one-per-step"],
       });
@@ -396,7 +402,7 @@ describe("the orders that keep the source's order", () => {
         concurrent: [3, "one-per-step"],
       });
       expect(await again.toArray()).toEqual(source);
-      const resolved = Laned.compose(Laned.map(wait));
+      const resolved = compose(ops.map(wait));
       const withPromise = Laned(source, resolved, {
         concurrent: [3, "one-per-step"],
       });
@@ -417,7 +423,7 @@ describe("the orders that keep the source's order", () => {
       const log: string[] = [];
       await Laned(
         slowSource(log),
-        Laned.map((n) => later(n, 2)),
+        ops.map((n) => later(n, 2)),
         { concurrent: [3, "many-per-step"] },
       ).forEach((n) => log.push(`out ${n}`));
       expect(log).toEqual([
@@ -434,7 +440,7 @@ describe("the orders that keep the source's order", () => {
       const log: string[] = [];
       await Laned(
         slowSource(log),
-        Laned.map((n) => later(n, 2)),
+        ops.map((n) => later(n, 2)),
         { concurrent: [3, "one-per-step"] },
       ).forEach((n) => log.push(`out ${n}`));
       expect(log).toEqual([
@@ -455,20 +461,20 @@ describe("the orders that keep the source's order", () => {
 describe("the orders where nothing overtakes", () => {
   const source = [1, 2, 3, 4, 5, 6, 7, 8, 9];
   const unevenOperator = (): ICreateOperator<any> =>
-    Laned.map((n) => later(n, (Number(n) * 7) % 10)); // later items are often quicker than earlier ones
+    ops.map((n) => later(n, (Number(n) * 7) % 10)); // later items are often quicker than earlier ones
 
   describe("take, between two operators that take uneven times", () => {
     test("concurrent 4 in many-per-step gives what one item at a time gives", async () => {
       const alone = Laned(
         source,
         unevenOperator(),
-        Laned.take(4),
+        ops.take(4),
         unevenOperator(),
       );
       const result = Laned(
         source,
         unevenOperator(),
-        Laned.take(4),
+        ops.take(4),
         unevenOperator(),
         {
           concurrent: [4, "many-per-step"],
@@ -481,13 +487,13 @@ describe("the orders where nothing overtakes", () => {
       const alone = Laned(
         source,
         unevenOperator(),
-        Laned.take(4),
+        ops.take(4),
         unevenOperator(),
       );
       const result = Laned(
         source,
         unevenOperator(),
-        Laned.take(4),
+        ops.take(4),
         unevenOperator(),
         {
           concurrent: [4, "one-per-step"],
@@ -502,13 +508,13 @@ describe("the orders where nothing overtakes", () => {
       const alone = Laned(
         source,
         unevenOperator(),
-        Laned.drop(4),
+        ops.drop(4),
         unevenOperator(),
       );
       const result = Laned(
         source,
         unevenOperator(),
-        Laned.drop(4),
+        ops.drop(4),
         unevenOperator(),
         {
           concurrent: [4, "many-per-step"],
@@ -521,13 +527,13 @@ describe("the orders where nothing overtakes", () => {
       const alone = Laned(
         source,
         unevenOperator(),
-        Laned.drop(4),
+        ops.drop(4),
         unevenOperator(),
       );
       const result = Laned(
         source,
         unevenOperator(),
-        Laned.drop(4),
+        ops.drop(4),
         unevenOperator(),
         {
           concurrent: [4, "one-per-step"],
@@ -542,13 +548,13 @@ describe("the orders where nothing overtakes", () => {
       const alone = Laned(
         source,
         unevenOperator(),
-        Laned.dropLast(4),
+        ops.dropLast(4),
         unevenOperator(),
       );
       const result = Laned(
         source,
         unevenOperator(),
-        Laned.dropLast(4),
+        ops.dropLast(4),
         unevenOperator(),
         {
           concurrent: [4, "many-per-step"],
@@ -561,13 +567,13 @@ describe("the orders where nothing overtakes", () => {
       const alone = Laned(
         source,
         unevenOperator(),
-        Laned.dropLast(4),
+        ops.dropLast(4),
         unevenOperator(),
       );
       const result = Laned(
         source,
         unevenOperator(),
-        Laned.dropLast(4),
+        ops.dropLast(4),
         unevenOperator(),
         {
           concurrent: [4, "one-per-step"],
@@ -578,7 +584,7 @@ describe("the orders where nothing overtakes", () => {
   });
 
   describe("a mapper that uses the index, between two operators that take uneven times", () => {
-    const indexOperator = () => Laned.map((n: number, index) => n * 10 + index);
+    const indexOperator = () => ops.map((n: number, index) => n * 10 + index);
 
     test("concurrent 4 in many-per-step gives what one item at a time gives", async () => {
       const alone = Laned(
@@ -621,7 +627,7 @@ describe("the orders where nothing overtakes", () => {
 
   describe("mapPairwise, between two operators that take uneven times", () => {
     const differenceOperator = () =>
-      Laned.mapPairwise((a: number, b: number) => a - b);
+      ops.mapPairwise((a: number, b: number) => a - b);
 
     test("concurrent 4 in many-per-step gives what one item at a time gives", async () => {
       const alone = Laned(
@@ -663,7 +669,7 @@ describe("the orders where nothing overtakes", () => {
   });
 
   describe("flatMap, between two operators that take uneven times", () => {
-    const tripleOperator = () => Laned.flatMap((n: number) => [n, n, n]);
+    const tripleOperator = () => ops.flatMap((n: number) => [n, n, n]);
 
     test("concurrent 4 in many-per-step gives what one item at a time gives", async () => {
       const alone = Laned(
@@ -706,9 +712,9 @@ describe("the orders where nothing overtakes", () => {
 
   describe("an awaited filter after a filter, between two operators that take uneven times", () => {
     const twoFilters = () =>
-      Laned.compose(
-        Laned.filter((n: number) => n !== 2),
-        Laned.filter((n) => later(n % 3 !== 0, 9 - n)),
+      compose(
+        ops.filter((n: number) => n !== 2),
+        ops.filter((n) => later(n % 3 !== 0, 9 - n)),
       );
 
     test("concurrent 4 in many-per-step gives what one item at a time gives", async () => {
@@ -793,8 +799,8 @@ describe("an operator that returns, in the orders where nothing overtakes", () =
       const { source, log } = tracked(range(Infinity));
       const result = Laned(
         source,
-        Laned.map((n) => later(n, 9 - n)),
-        Laned.take(1),
+        ops.map((n) => later(n, 9 - n)),
+        ops.take(1),
         { concurrent: [5, "many-per-step"] },
       );
       expect(await result.toArray()).toEqual([1]);
@@ -805,8 +811,8 @@ describe("an operator that returns, in the orders where nothing overtakes", () =
       const { source, log } = tracked(range(Infinity));
       const result = Laned(
         source,
-        Laned.map((n) => later(n, 9 - n)),
-        Laned.take(2),
+        ops.map((n) => later(n, 9 - n)),
+        ops.take(2),
         { concurrent: [5, "many-per-step"] },
       );
       expect(await result.toArray()).toEqual([1, 2]);
@@ -817,8 +823,8 @@ describe("an operator that returns, in the orders where nothing overtakes", () =
       const { source, log } = tracked(range(Infinity));
       const result = Laned(
         source,
-        Laned.map((n) => later(n, 9 - n)),
-        Laned.take(3),
+        ops.map((n) => later(n, 9 - n)),
+        ops.take(3),
         { concurrent: [5, "many-per-step"] },
       );
       expect(await result.toArray()).toEqual([1, 2, 3]);
@@ -829,8 +835,8 @@ describe("an operator that returns, in the orders where nothing overtakes", () =
       const { source, log } = tracked(range(Infinity));
       const result = Laned(
         source,
-        Laned.map((n) => later(n, 9 - n)),
-        Laned.take(4),
+        ops.map((n) => later(n, 9 - n)),
+        ops.take(4),
         { concurrent: [5, "many-per-step"] },
       );
       expect(await result.toArray()).toEqual([1, 2, 3, 4]);
@@ -841,8 +847,8 @@ describe("an operator that returns, in the orders where nothing overtakes", () =
       const { source, log } = tracked(range(Infinity));
       const result = Laned(
         source,
-        Laned.map((n) => later(n, 9 - n)),
-        Laned.take(5),
+        ops.map((n) => later(n, 9 - n)),
+        ops.take(5),
         { concurrent: [5, "many-per-step"] },
       );
       expect(await result.toArray()).toEqual([1, 2, 3, 4, 5]);
@@ -853,8 +859,8 @@ describe("an operator that returns, in the orders where nothing overtakes", () =
       const { source, log } = tracked(range(Infinity));
       const result = Laned(
         source,
-        Laned.map((n) => later(n, 9 - n)),
-        Laned.take(1),
+        ops.map((n) => later(n, 9 - n)),
+        ops.take(1),
         { concurrent: [5, "one-per-step"] },
       );
       expect(await result.toArray()).toEqual([1]);
@@ -865,8 +871,8 @@ describe("an operator that returns, in the orders where nothing overtakes", () =
       const { source, log } = tracked(range(Infinity));
       const result = Laned(
         source,
-        Laned.map((n) => later(n, 9 - n)),
-        Laned.take(2),
+        ops.map((n) => later(n, 9 - n)),
+        ops.take(2),
         { concurrent: [5, "one-per-step"] },
       );
       expect(await result.toArray()).toEqual([1, 2]);
@@ -877,8 +883,8 @@ describe("an operator that returns, in the orders where nothing overtakes", () =
       const { source, log } = tracked(range(Infinity));
       const result = Laned(
         source,
-        Laned.map((n) => later(n, 9 - n)),
-        Laned.take(3),
+        ops.map((n) => later(n, 9 - n)),
+        ops.take(3),
         { concurrent: [5, "one-per-step"] },
       );
       expect(await result.toArray()).toEqual([1, 2, 3]);
@@ -889,8 +895,8 @@ describe("an operator that returns, in the orders where nothing overtakes", () =
       const { source, log } = tracked(range(Infinity));
       const result = Laned(
         source,
-        Laned.map((n) => later(n, 9 - n)),
-        Laned.take(4),
+        ops.map((n) => later(n, 9 - n)),
+        ops.take(4),
         { concurrent: [5, "one-per-step"] },
       );
       expect(await result.toArray()).toEqual([1, 2, 3, 4]);
@@ -901,8 +907,8 @@ describe("an operator that returns, in the orders where nothing overtakes", () =
       const { source, log } = tracked(range(Infinity));
       const result = Laned(
         source,
-        Laned.map((n) => later(n, 9 - n)),
-        Laned.take(5),
+        ops.map((n) => later(n, 9 - n)),
+        ops.take(5),
         { concurrent: [5, "one-per-step"] },
       );
       expect(await result.toArray()).toEqual([1, 2, 3, 4, 5]);
@@ -934,7 +940,7 @@ describe("an operator that returns, in the orders where nothing overtakes", () =
       const { source, log } = tracked(range(Infinity));
       const result = Laned(
         source,
-        Laned.map((n) => later(n, 5)),
+        ops.map((n) => later(n, 5)),
         returnAtTwoOperator(taken),
         { concurrent: [3, "many-per-step"] },
       );
@@ -948,7 +954,7 @@ describe("an operator that returns, in the orders where nothing overtakes", () =
       const { source, log } = tracked(range(Infinity));
       const result = Laned(
         source,
-        Laned.map((n) => later(n, 5)),
+        ops.map((n) => later(n, 5)),
         returnAtTwoOperator(taken),
         { concurrent: [3, "one-per-step"] },
       );
@@ -1080,9 +1086,9 @@ describe('order: "many-per-step"', () => {
     const cached = (n: number) => (n === 1 ? later(n, 20) : n);
     const result = Laned(
       [1, 2, 3],
-      Laned.map(cached),
-      Laned.filter((n) => cached(n)),
-      Laned.tap((n) => log.push(n)),
+      ops.map(cached),
+      ops.filter((n) => cached(n)),
+      ops.tap((n) => log.push(n)),
       { concurrent: [3, "many-per-step"] },
     ).toArray();
     expect(await result).toEqual([1, 2, 3]);
@@ -1095,8 +1101,8 @@ describe('order: "many-per-step"', () => {
       const result = Laned(
         [1, 2, 3],
         waitOperator(),
-        Laned.flatMap((n) => [n, n, n, n]),
-        Laned.map(async (n) => {
+        ops.flatMap((n) => [n, n, n, n]),
+        ops.map(async (n) => {
           running.most = Math.max(running.most, ++running.now);
           await later(undefined, 4);
           running.now--;
@@ -1168,7 +1174,7 @@ describe('order: "one-per-step"', () => {
     const run = async (count: number) => {
       const running = { now: 0, most: 0 };
       const work = () =>
-        Laned.map(async (n: number) => {
+        ops.map(async (n: number) => {
           running.most = Math.max(running.most, ++running.now);
           await later(undefined, 5);
           running.now--;
@@ -1189,8 +1195,8 @@ describe('order: "one-per-step"', () => {
     const { source, log } = tracked(range(Infinity));
     const pipeline = Laned(
       source,
-      Laned.map((n) => n),
-      Laned.map((n) => later(n, 30)),
+      ops.map((n) => n),
+      ops.map((n) => later(n, 30)),
       { concurrent: [2, "one-per-step"] },
     );
     const first = pipeline.next();
@@ -1206,8 +1212,8 @@ describe('order: "one-per-step"', () => {
 describe("two blocks in a pipeline that keeps the source's order", () => {
   const source = Array.from({ length: 15 }, (_, n) => n);
   const unevenOperator = (by: number) =>
-    Laned.map((n: number) => later(n, (n * by) % 9));
-  const block = () => Laned.compose(unevenOperator(5), unevenOperator(2));
+    ops.map((n: number) => later(n, (n * by) % 9));
+  const block = () => compose(unevenOperator(5), unevenOperator(2));
 
   test("concurrent 2 in many-per-step keeps the items and their order", async () => {
     const result = Laned(source, unevenOperator(7), block(), block(), {
@@ -1252,11 +1258,11 @@ describe('order: "unordered"', () => {
         }
       };
       const unevenOperator = (by: number) =>
-        Laned.map((n: number) => later(n, (n * by) % 9));
+        ops.map((n: number) => later(n, (n * by) % 9));
       const innerBlock = () =>
-        Laned.compose(
+        compose(
           unevenOperator(5),
-          Laned.map((n) => later(n, (n * 2) % 7)),
+          ops.map((n) => later(n, (n * 2) % 7)),
         );
       for (const concurrent of [2, 4]) {
         const result = await Laned(
@@ -1277,9 +1283,9 @@ describe('order: "unordered"', () => {
 describe("a block whose last operator gives a Promise", () => {
   const source = Array.from({ length: 12 }, (_, n) => n);
   const block = () =>
-    Laned.compose(
-      Laned.map((n: number) => later(n, (n * 5) % 7)), // What the block gives is awaited in it, before it gives it on.
-      Laned.map((n) => later(n, (n * 3) % 8)),
+    compose(
+      ops.map((n: number) => later(n, (n * 5) % 7)), // What the block gives is awaited in it, before it gives it on.
+      ops.map((n) => later(n, (n * 3) % 8)),
     );
 
   test("concurrent 2 in many-per-step awaits what it gives while the items in it go on", async () => {
@@ -1306,9 +1312,9 @@ describe("batch and takeWhile need their items one at a time", () => {
   const source = [1, 2, 3, 4, 5, 6, 7, 8, 9];
   const pairs = [[1, 2], [3, 4], [5, 6], [7, 8], [9]];
   const unevenOperator = (): ICreateOperator<any> =>
-    Laned.map((n: number) => later(n, (n * 7) % 10)); // later items are often quicker than earlier ones
-  const inPairs = () => Laned.batch((group: number[]) => group.length < 2);
-  const upToFive = () => Laned.takeWhile((n: number) => n !== 5);
+    ops.map((n: number) => later(n, (n * 7) % 10)); // later items are often quicker than earlier ones
+  const inPairs = () => ops.batch((group: number[]) => group.length < 2);
+  const upToFive = () => ops.takeWhile((n: number) => n !== 5);
 
   /** Counts how many calls of `call` run at once. */
   const callCounter = () => {
@@ -1459,7 +1465,7 @@ describe("batch and takeWhile need their items one at a time", () => {
     });
 
     test("concurrent 3 in many-per-step runs it in a `compose` as outside one", async () => {
-      const inCompose = Laned.compose(Laned.compose(inPairs()));
+      const inCompose = compose(compose(inPairs()));
       const alone = Laned(source, unevenOperator(), inPairs());
       const expected = await alone.toArray();
       for (const operator of [inPairs(), inCompose]) {
@@ -1471,7 +1477,7 @@ describe("batch and takeWhile need their items one at a time", () => {
     });
 
     test("concurrent 3 in unordered runs it on the items as they arrive, in a `compose` too", async () => {
-      const inCompose = Laned.compose(Laned.compose(inPairs()));
+      const inCompose = compose(compose(inPairs()));
       for (const operator of [inPairs(), inCompose]) {
         const result = Laned(source, unevenOperator(), operator, {
           concurrent: [3, "unordered"],
@@ -1620,7 +1626,7 @@ describe("batch and takeWhile need their items one at a time", () => {
     });
 
     test("concurrent 3 in many-per-step runs it in a `compose` as outside one", async () => {
-      const inCompose = Laned.compose(Laned.compose(upToFive()));
+      const inCompose = compose(compose(upToFive()));
       const alone = Laned(source, unevenOperator(), upToFive());
       const expected = await alone.toArray();
       for (const operator of [upToFive(), inCompose]) {
@@ -1632,7 +1638,7 @@ describe("batch and takeWhile need their items one at a time", () => {
     });
 
     test("concurrent 3 in unordered runs it on the items as they arrive, in a `compose` too", async () => {
-      const inCompose = Laned.compose(Laned.compose(upToFive()));
+      const inCompose = compose(compose(upToFive()));
       for (const operator of [upToFive(), inCompose]) {
         const result = Laned(source, unevenOperator(), operator, {
           concurrent: [3, "unordered"],
@@ -1650,8 +1656,8 @@ describe("batch and takeWhile need their items one at a time", () => {
       const predicateCalls = callCounter();
       await Laned(
         source,
-        Laned.map((n: number) => mapperCalls.call(n)),
-        Laned.batch(() => predicateCalls.call(true)),
+        ops.map((n: number) => mapperCalls.call(n)),
+        ops.batch(() => predicateCalls.call(true)),
         { concurrent: [3, "many-per-step"] },
       ).consume();
       expect(mapperCalls.running.most).toBe(3); // the operator before it has three items at once, and it has one
@@ -1663,8 +1669,8 @@ describe("batch and takeWhile need their items one at a time", () => {
       const predicateCalls = callCounter();
       await Laned(
         source,
-        Laned.map((n: number) => mapperCalls.call(n)),
-        Laned.takeWhile(() => predicateCalls.call(true)),
+        ops.map((n: number) => mapperCalls.call(n)),
+        ops.takeWhile(() => predicateCalls.call(true)),
         { concurrent: [3, "many-per-step"] },
       ).consume();
       expect(mapperCalls.running.most).toBe(3); // the operator before it has three items at once, and it has one
@@ -1685,8 +1691,8 @@ describe("batch and takeWhile need their items one at a time", () => {
     const { source, log } = tracked(range(Infinity));
     const result = Laned(
       source,
-      Laned.map((n) => later(n, n === 3 ? 1 : 15)), // the third item is the first to arrive
-      Laned.takeWhile((n) => n !== 3),
+      ops.map((n) => later(n, n === 3 ? 1 : 15)), // the third item is the first to arrive
+      ops.takeWhile((n) => n !== 3),
       { concurrent: [3, "unordered"] },
     );
     expect(await result.toArray()).toEqual([]);
@@ -1704,7 +1710,7 @@ describe("batch and takeWhile need their items one at a time", () => {
     const result = Laned(
       source,
       inPairs(),
-      Laned.map((group) => later(group, 10)),
+      ops.map((group) => later(group, 10)),
       { concurrent: [4, "one-per-step"] },
     );
     expect(await result.toArray()).toEqual(pairs);
@@ -1714,8 +1720,8 @@ describe("batch and takeWhile need their items one at a time", () => {
     const { source, log } = tracked(range(Infinity));
     const result = Laned(
       source,
-      Laned.map((n) => later(n, 5)),
-      Laned.takeWhile((n) => n < 3),
+      ops.map((n) => later(n, 5)),
+      ops.takeWhile((n) => n < 3),
       { concurrent: [4, "one-per-step"] },
     );
     expect(await result.toArray()).toEqual([1, 2]);
@@ -1726,16 +1732,16 @@ describe("batch and takeWhile need their items one at a time", () => {
 describe("takeUntil, dropWhile and dropUntil need their items one at a time", () => {
   const source = [1, 2, 3, 4, 5, 6, 7, 8, 9];
   const unevenOperator = (): ICreateOperator<any> =>
-    Laned.map((n: number) => later(n, (n * 7) % 10)); // later items are often quicker than earlier ones
+    ops.map((n: number) => later(n, (n * 7) % 10)); // later items are often quicker than earlier ones
   const thirdFirstOperator = (): ICreateOperator<any> =>
-    Laned.map((n: number) => later(n, n === 3 ? 1 : 15)); // of the first three items at once, the third is the first to arrive
+    ops.map((n: number) => later(n, n === 3 ? 1 : 15)); // of the first three items at once, the third is the first to arrive
 
   describe("takeUntil, after an operator that takes uneven times", () => {
     test("one item at a time gives the items up to and including the first to match", async () => {
       const result = Laned(
         source,
         unevenOperator(),
-        Laned.takeUntil((n: number) => n === 5),
+        ops.takeUntil((n: number) => n === 5),
       );
       expect(await result.toArray()).toEqual([1, 2, 3, 4, 5]);
     });
@@ -1744,7 +1750,7 @@ describe("takeUntil, dropWhile and dropUntil need their items one at a time", ()
       const result = Laned(
         source,
         unevenOperator(),
-        Laned.takeUntil((n: number) => n === 5),
+        ops.takeUntil((n: number) => n === 5),
         { concurrent: [3, "one-per-step"] },
       );
       expect(await result.toArray()).toEqual([1, 2, 3, 4, 5]);
@@ -1754,7 +1760,7 @@ describe("takeUntil, dropWhile and dropUntil need their items one at a time", ()
       const result = Laned(
         source,
         unevenOperator(),
-        Laned.takeUntil((n: number) => n === 5),
+        ops.takeUntil((n: number) => n === 5),
         { concurrent: [3, "many-per-step"] },
       );
       expect(await result.toArray()).toEqual([1, 2, 3, 4, 5]);
@@ -1765,7 +1771,7 @@ describe("takeUntil, dropWhile and dropUntil need their items one at a time", ()
       const result = Laned(
         source,
         thirdFirstOperator(),
-        Laned.takeUntil((n: number) => n === 3),
+        ops.takeUntil((n: number) => n === 3),
         { concurrent: [3, "unordered"] },
       );
       expect(await result.toArray()).toEqual([3]);
@@ -1778,7 +1784,7 @@ describe("takeUntil, dropWhile and dropUntil need their items one at a time", ()
       const result = Laned(
         source,
         unevenOperator(),
-        Laned.dropWhile((n: number) => n !== 5),
+        ops.dropWhile((n: number) => n !== 5),
       );
       expect(await result.toArray()).toEqual([5, 6, 7, 8, 9]);
     });
@@ -1787,7 +1793,7 @@ describe("takeUntil, dropWhile and dropUntil need their items one at a time", ()
       const result = Laned(
         source,
         unevenOperator(),
-        Laned.dropWhile((n: number) => n !== 5),
+        ops.dropWhile((n: number) => n !== 5),
         { concurrent: [3, "one-per-step"] },
       );
       expect(await result.toArray()).toEqual([5, 6, 7, 8, 9]);
@@ -1797,7 +1803,7 @@ describe("takeUntil, dropWhile and dropUntil need their items one at a time", ()
       const result = Laned(
         source,
         unevenOperator(),
-        Laned.dropWhile((n: number) => n !== 5),
+        ops.dropWhile((n: number) => n !== 5),
         { concurrent: [3, "many-per-step"] },
       );
       expect(await result.toArray()).toEqual([5, 6, 7, 8, 9]);
@@ -1807,7 +1813,7 @@ describe("takeUntil, dropWhile and dropUntil need their items one at a time", ()
       const result = Laned(
         [1, 2, 3, 4, 5, 6],
         thirdFirstOperator(),
-        Laned.dropWhile((n: number) => n !== 3),
+        ops.dropWhile((n: number) => n !== 3),
         { concurrent: [3, "unordered"] },
       );
       const items = await result.toArray();
@@ -1821,7 +1827,7 @@ describe("takeUntil, dropWhile and dropUntil need their items one at a time", ()
       const result = Laned(
         source,
         unevenOperator(),
-        Laned.dropUntil((n: number) => n === 5),
+        ops.dropUntil((n: number) => n === 5),
       );
       expect(await result.toArray()).toEqual([6, 7, 8, 9]);
     });
@@ -1830,7 +1836,7 @@ describe("takeUntil, dropWhile and dropUntil need their items one at a time", ()
       const result = Laned(
         source,
         unevenOperator(),
-        Laned.dropUntil((n: number) => n === 5),
+        ops.dropUntil((n: number) => n === 5),
         { concurrent: [3, "one-per-step"] },
       );
       expect(await result.toArray()).toEqual([6, 7, 8, 9]);
@@ -1840,7 +1846,7 @@ describe("takeUntil, dropWhile and dropUntil need their items one at a time", ()
       const result = Laned(
         source,
         unevenOperator(),
-        Laned.dropUntil((n: number) => n === 5),
+        ops.dropUntil((n: number) => n === 5),
         { concurrent: [3, "many-per-step"] },
       );
       expect(await result.toArray()).toEqual([6, 7, 8, 9]);
@@ -1850,7 +1856,7 @@ describe("takeUntil, dropWhile and dropUntil need their items one at a time", ()
       const result = Laned(
         [1, 2, 3, 4, 5, 6],
         thirdFirstOperator(),
-        Laned.dropUntil((n: number) => n === 3),
+        ops.dropUntil((n: number) => n === 3),
         { concurrent: [3, "unordered"] },
       );
       const items = await result.toArray();
@@ -1860,7 +1866,7 @@ describe("takeUntil, dropWhile and dropUntil need their items one at a time", ()
 });
 
 describe("the option", () => {
-  const takeOne = Laned.take<number>(1);
+  const takeOne = ops.take<number>(1);
 
   test("is checked at once", () => {
     const order = "sideways" as ILanedOrder;
@@ -1881,7 +1887,7 @@ describe("the option", () => {
     /** A mapper that waits as long as its item says, and counts its calls that run at once. */
     const countingMapper = () => {
       const calls = { now: 0, most: 0 };
-      const mapper = Laned.map(async (n: number) => {
+      const mapper = ops.map(async (n: number) => {
         calls.most = Math.max(calls.most, ++calls.now);
         await wait(n);
         calls.now--;

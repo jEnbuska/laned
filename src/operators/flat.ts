@@ -16,10 +16,10 @@ function toFlatDepth(depth: number | undefined): number {
  * @returns An operator for `Laned(source, …operators)`.
  * @example
  * ```ts
- * await Laned([[1, 2], [3, [4]]], Laned.flat()).toArray();
+ * await Laned([[1, 2], [3, [4]]], ops.flat()).toArray();
  * // => [1, 2, 3, [4]]
  *
- * await Laned([[1, [2, [3]]]], Laned.flat(2)).toArray();
+ * await Laned([[1, [2, [3]]]], ops.flat(2)).toArray();
  * // => [1, 2, [3]]
  * ```
  */

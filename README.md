@@ -9,15 +9,15 @@ A TypeScript library for lazy async pipelines, over sync and async sources alike
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](https://www.npmjs.com/package/@jenbuska/laned?activeTab=dependencies)
 
 ```ts
-import { Laned } from "@jenbuska/laned";
+import { Laned, ops } from "@jenbuska/laned";
 
 const loadUser = async (id) => ({ id, active: id !== 2 });
 
 await Laned(
   [1, 2, 3],
-  Laned.map(loadUser),
-  Laned.filter((user) => user.active),
-  Laned.map((user) => user.id),
+  ops.map(loadUser),
+  ops.filter((user) => user.active),
+  ops.map((user) => user.id),
   { concurrent: 2 },
 ).toArray();
 // => [1, 3]
@@ -41,10 +41,10 @@ await Laned(
 
 ```js
 // in an ES module
-import { Laned } from "@jenbuska/laned";
+import { Laned, ops } from "@jenbuska/laned";
 
 // in a CommonJS file
-const { Laned } = require("@jenbuska/laned");
+const { Laned, ops } = require("@jenbuska/laned");
 ```
 
 Node.js 22.12 is the first version that can `require` an ES module without a flag ([its documentation](https://nodejs.org/docs/latest-v22.x/api/modules.html#loading-ecmascript-modules-using-require)), which is why it is the oldest one supported.
@@ -77,7 +77,7 @@ Laned(source, ...operators, options?).resolver()
 ```
 
 - **`source`:** an iterable, an iterator or an async iterable. A `Promise` of one is not a source: `await` it first.
-- **`operators`:** up to 30, each made by a function on `Laned`, such as `Laned.map(mapper)`. One kept in a variable can be used in any number of pipelines.
+- **`operators`:** up to 30, each made by a function of `ops`, the export beside `Laned`, such as `ops.map(mapper)`. One kept in a variable can be used in any number of pipelines.
 - **`options`:** optional, and always last: `{ concurrent, signal }`.
 - **A resolver** reads the pipeline and returns a `Promise` of its result, whatever the source is. For work with nothing to await, the native [iterator helpers](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Iterator) are sync and faster.
 
@@ -96,9 +96,9 @@ function* naturals() {
 
 await Laned(
   naturals(),
-  Laned.map((n) => n * n),
-  Laned.filter((n) => n % 2 === 1),
-  Laned.take(3),
+  ops.map((n) => n * n),
+  ops.filter((n) => n % 2 === 1),
+  ops.take(3),
 ).toArray();
 // => [1, 9, 25]
 // seen is [1, 2, 3, 4, 5]
@@ -119,8 +119,8 @@ const lastRelease = "b2c";
 
 await Laned(
   commits(),
-  Laned.takeWhile((commit) => commit.sha !== lastRelease),
-  Laned.map((commit) => commit.message),
+  ops.takeWhile((commit) => commit.sha !== lastRelease),
+  ops.map((commit) => commit.message),
 ).toArray();
 // => ["Fix a typo", "Add a resolver"]
 ```
@@ -132,8 +132,8 @@ A `Promise` an operator's callback returns is awaited before the next operator g
 ```ts
 await Laned(
   [1, 2],
-  Laned.map(async (n) => n * 2),
-  Laned.map((n) => n + 1),
+  ops.map(async (n) => n * 2),
+  ops.map((n) => n + 1),
 ).toArray();
 // => [3, 5]
 ```
@@ -143,7 +143,7 @@ The answer of `filter`'s predicate is awaited too, and so is what the callback o
 ```ts
 await Laned(
   [1, 2, 3, 4],
-  Laned.filter(async (n) => isEven(n)),
+  ops.filter(async (n) => isEven(n)),
 ).toArray();
 // => [2, 4]
 ```
@@ -154,14 +154,16 @@ await Laned(
 - The predicates of `takeWhile`, `takeUntil`, `dropWhile`, `dropUntil` and `batch` are awaited too. Each is asked about one item at a time, whatever `{ concurrent }` says.
 - The resolvers' callbacks are not awaited either, and one that returns a `Promise` is a type error.
 
-### `Laned.compose(…operators)`
+### `compose(…operators)`
 
-Makes one operator of several, so that you can name a part of a pipeline and use it again:
+Makes one operator of several, so that you can name a part of a pipeline and use it again. It is an export of its own, beside `Laned` and `ops`:
 
 ```ts
-const shortWords = Laned.compose(
-  Laned.map((word: string) => word.trim()),
-  Laned.filter((word) => word.length < 5),
+import { Laned, ops, compose } from "@jenbuska/laned";
+
+const shortWords = compose(
+  ops.map((word: string) => word.trim()),
+  ops.filter((word) => word.length < 5),
 );
 
 await Laned([" tea ", " coffee "], shortWords).toArray();
@@ -176,9 +178,9 @@ It starts from the beginning in every pipeline, so a `take(3)` in it counts anew
 
 ```ts
 const startingWith = (letter: string) =>
-  Laned.compose(
-    Laned.filter((word: string) => word.startsWith(letter)),
-    Laned.map((word) => word.toUpperCase()),
+  compose(
+    ops.filter((word: string) => word.startsWith(letter)),
+    ops.map((word) => word.toUpperCase()),
   );
 
 await Laned(["tea", "milk", "toast"], startingWith("t")).toArray();
@@ -196,7 +198,7 @@ const wait = async (ms) => {
 };
 
 // The three waits run at once: about 30 ms, where one at a time takes 60.
-await Laned([30, 10, 20], Laned.map(wait), {
+await Laned([30, 10, 20], ops.map(wait), {
   concurrent: 3,
 }).toArray();
 // => [30, 10, 20]
@@ -209,8 +211,8 @@ const isWanted = async (ms) => (await wait(ms)) !== 20;
 
 await Laned(
   [30, 10, 20, 5],
-  Laned.filter(isWanted),
-  Laned.map((ms, index) => `${index}: ${ms}`),
+  ops.filter(isWanted),
+  ops.map((ms, index) => `${index}: ${ms}`),
   { concurrent: 4 },
 ).toArray();
 // => ["0: 30", "1: 10", "2: 5"]
@@ -221,8 +223,8 @@ await Laned(
 ```ts
 await Laned(
   [30, 10, 20, 5],
-  Laned.map(wait),
-  Laned.batch((group) => group.length < 2),
+  ops.map(wait),
+  ops.batch((group) => group.length < 2),
   { concurrent: 4 },
 ).toArray();
 // => [[30, 10], [20, 5]]
@@ -242,10 +244,10 @@ const load = async (n) => {
   return n;
 };
 
-await Laned([1, 2, 3, 4], Laned.map(load), Laned.take(2)).toArray();
+await Laned([1, 2, 3, 4], ops.map(load), ops.take(2)).toArray();
 // => [1, 2]
 
-await Laned([1, 2, 3, 4], Laned.map(load), Laned.take(2), {
+await Laned([1, 2, 3, 4], ops.map(load), ops.take(2), {
   concurrent: 3,
 }).toArray();
 // rejects with Error: three
@@ -262,7 +264,7 @@ When several items are in work at once, a quick one could overtake a slow one. A
 | `"unordered"`               | any item can overtake any other                                                    | as they're ready      |
 
 ```ts
-await Laned([30, 10, 20], Laned.map(wait), {
+await Laned([30, 10, 20], ops.map(wait), {
   concurrent: [3, "unordered"],
 }).toArray();
 // => [10, 20, 30]
@@ -282,7 +284,7 @@ const total = () => {
   let sum = 0;
   return (n: number) => (sum += n);
 };
-const runningTotal = Laned.map(total());
+const runningTotal = ops.map(total());
 
 await Laned([1, 2, 3], runningTotal).toArray();
 // => [1, 3, 6]
@@ -293,7 +295,7 @@ await Laned([1, 2, 3], runningTotal).toArray();
 So an operator's callback can also be an object with an `init` function that returns the callback. Each `Laned(…)` calls `init` once, so the memory starts from the beginning in every pipeline:
 
 ```ts
-const runningTotal = Laned.map({
+const runningTotal = ops.map({
   init: () => {
     let sum = 0;
     return (n: number) => (sum += n);
@@ -309,7 +311,7 @@ await Laned([1, 2, 3], runningTotal).toArray();
 Every operator that takes a callback takes such an object: `map`, `filter`, `tap`, `flatMap`, `mapPairwise`, `takeWhile`, `takeUntil`, `dropWhile`, `dropUntil` and `batch`. Its type is `IStatefulCallback`, so a function of your own can return one for any pipeline to use:
 
 ```ts
-import { Laned, type IStatefulCallback } from "@jenbuska/laned";
+import { Laned, ops, type IStatefulCallback } from "@jenbuska/laned";
 
 // A mapper that gives what `reducer` has made of the items so far.
 function scan<T, TAcc>(
@@ -325,7 +327,7 @@ function scan<T, TAcc>(
   };
 }
 
-await Laned([1, 2, 3], Laned.map(scan((sum, n) => sum + n, 0)), {
+await Laned([1, 2, 3], ops.map(scan((sum, n) => sum + n, 0)), {
   concurrent: 3,
 }).toArray();
 // => [1, 3, 6]
@@ -342,8 +344,8 @@ A callback with nothing to remember can use the same object for its limit alone.
 ```ts
 await Laned(
   ids,
-  Laned.map(loadUser),
-  Laned.map({ init: () => saveUser, maxConcurrent: 2 }),
+  ops.map(loadUser),
+  ops.map({ init: () => saveUser, maxConcurrent: 2 }),
   { concurrent: 4 },
 ).toArray();
 ```
@@ -355,7 +357,7 @@ const controller = new AbortController();
 
 const running = Laned(
   [1, 2, 3, 4],
-  Laned.map(async (n) => {
+  ops.map(async (n) => {
     await sleep(50);
     return n;
   }),
@@ -388,7 +390,7 @@ try {
 ```ts
 for await (const n of Laned(
   [1, 2, 3],
-  Laned.map((n) => n * 2),
+  ops.map((n) => n * 2),
 )) {
   // 2, then 4, then 6
 }
@@ -404,7 +406,7 @@ A second resolver or a second `for await` loop rejects with a `TypeError`, wheth
 const doubled = () =>
   Laned(
     [1, 2, 3],
-    Laned.map((n) => n * 2),
+    ops.map((n) => n * 2),
   );
 
 const pipeline = doubled();
@@ -440,7 +442,7 @@ await doubled().first();
 | `batch(predicate)`     | arrays of items; a falsy `predicate(group, next, index)` starts a new group         | `batch((group) => group.length < 2)` over `[1, 2, 3]`: `[1, 2], [3]` |
 | `compose(…operators)`  | what its operators give, one after another                                          | see above                                                            |
 
-Every one is a function on `Laned`: `Laned.map(mapper)`, `Laned.take(count)`.
+Every one but `compose` is a function of `ops`, which is imported beside `Laned`: `ops.map(mapper)`, `ops.take(count)`. `compose` is imported by its own name.
 
 - A type guard in `filter` and an assertion function in `tap` narrow the items' type for the operators after them: `tap(assertIsString)` gives strings on, and rejects the pipeline with what `assertIsString` throws for an item that is none. An `async` callback can't be an assertion function, and an `asserts item` with no type narrows nothing.
 - A count that isn't a number from 0 up throws a `RangeError`, and a callback that is neither a function nor an object with an `init` function ([A callback that remembers](#a-callback-that-remembers)) a `TypeError`, at once.
@@ -468,12 +470,12 @@ All four over `[1, 2, 5, 1, 3]`, cut at the `5`:
   ```ts
   await Laned(
     [1, 2, 5, 1, 3],
-    Laned.takeWhile((n) => n < 5),
+    ops.takeWhile((n) => n < 5),
   ).toArray();
   // => [1, 2]
   await Laned(
     [1, 2, 5, 1, 3],
-    Laned.takeUntil((n) => n >= 5),
+    ops.takeUntil((n) => n >= 5),
   ).toArray();
   // => [1, 2, 5]
   ```
@@ -524,7 +526,7 @@ await Laned([1, 3]).groupBy((n) => (n % 2 === 0 ? "even" : "odd"), ["even"]);
 
 ## Errors
 
-An error a callback or a source throws, or a `Promise` one of them gives rejects with, is what the resolver rejects with. Nothing more is read, and the source has closed by the time the error comes, as with `for await`. With a `concurrent` above 1 the callbacks that are still running end first too; an abort doesn't wait for them. An invalid argument throws at once, at the call it is given to: `Laned.take(-1)` throws by itself.
+An error a callback or a source throws, or a `Promise` one of them gives rejects with, is what the resolver rejects with. Nothing more is read, and the source has closed by the time the error comes, as with `for await`. With a `concurrent` above 1 the callbacks that are still running end first too; an abort doesn't wait for them. An invalid argument throws at once, at the call it is given to: `ops.take(-1)` throws by itself.
 
 ## Writing an operator
 
@@ -609,8 +611,8 @@ The package carries its own documentation: every operator, resolver and option h
 ```md
 ## laned
 
-- A pipeline is one call: `await Laned(source, Laned.map(f), Laned.filter(g), { concurrent: 3 }).toArray()`. There is no `Laned.from(…)` and no chain of operator methods.
-- The operators are functions on `Laned`. The resolvers (`toArray()`, `first()`, `reduce()` and the others) are methods of what `Laned(…)` returns, and each gives a `Promise`.
+- A pipeline is one call: `await Laned(source, ops.map(f), ops.filter(g), { concurrent: 3 }).toArray()`. There is no `Laned.from(…)` and no chain of operator methods.
+- The operators are functions of `ops`, and `compose`, which makes one operator of several, is an export of its own: `import { Laned, ops, compose } from "@jenbuska/laned"`. The resolvers (`toArray()`, `first()`, `reduce()` and the others) are methods of what `Laned(…)` returns, and each gives a `Promise`.
 - An operator's callback may be async. A resolver's callback may not.
 - A pipeline is read once: a second resolver on the same pipeline rejects. Call `Laned(…)` again for each read.
 - Before using an operator, a resolver or an option, read its JSDoc in `node_modules/@jenbuska/laned/dist/index.d.ts`, or `node_modules/@jenbuska/laned/README.md`.
@@ -622,11 +624,11 @@ Laned began as a rewrite of [`@jenbuska/yielded`](https://github.com/jEnbuska/yi
 
 | `@jenbuska/yielded`                     | Laned                                                               |
 | --------------------------------------- | ------------------------------------------------------------------- |
-| `Yielded.from(source).map(f).toArray()` | `await Laned(source, Laned.map(f)).toArray()`                       |
+| `Yielded.from(source).map(f).toArray()` | `await Laned(source, ops.map(f)).toArray()`                         |
 | `Yielded.from(source, { signal })`      | `Laned(source, …operators, { signal })`                             |
-| `.awaited().map(asyncFn)`               | `Laned.map(asyncFn)`                                                |
-| `.awaited().filter(asyncPredicate)`     | `Laned.filter(asyncPredicate)`                                      |
-| `.parallel(3).map(asyncFn)`             | `Laned(source, Laned.map(asyncFn), { concurrent: 3 })`              |
+| `.awaited().map(asyncFn)`               | `ops.map(asyncFn)`                                                  |
+| `.awaited().filter(asyncPredicate)`     | `ops.filter(asyncPredicate)`                                        |
+| `.parallel(3).map(asyncFn)`             | `Laned(source, ops.map(asyncFn), { concurrent: 3 })`                |
 | a `Promise` passed on as an item        | it is awaited: no operator is given a `Promise`                     |
 | a sync pipeline's result                | always a `Promise`: `await` it                                      |
 | `for…of` over a sync pipeline           | `for await…of`                                                      |

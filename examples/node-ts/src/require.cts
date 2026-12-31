@@ -2,13 +2,13 @@
 // is `const laned = require("@jenbuska/laned")`
 import laned = require("@jenbuska/laned");
 
-const { Laned } = laned;
+const { Laned, ops } = laned;
 
 // CommonJS has no top-level await, so the pipeline is awaited in a function
 async function main() {
   const doubled = await Laned(
     [1, 2, 3],
-    Laned.map((n) => n * 2),
+    ops.map((n) => n * 2),
   ).toArray();
 
   console.log("Doubled, from require:", doubled); // [2, 4, 6]

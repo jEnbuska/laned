@@ -55,7 +55,7 @@ import { assertIsConcurrentCount } from "../protocol.ts";
  *   };
  * }
  *
- * const runningTotal = Laned.map(scan((sum: number, n: number) => sum + n, 0));
+ * const runningTotal = ops.map(scan((sum: number, n: number) => sum + n, 0));
  * await Laned([1, 2, 3], runningTotal).toArray();
  * // => [1, 3, 6]
  * await Laned([1, 2, 3], runningTotal).toArray();
@@ -64,8 +64,8 @@ import { assertIsConcurrentCount } from "../protocol.ts";
  * // No state, only a limit: four users are loaded at a time, and two saved.
  * await Laned(
  *   ids,
- *   Laned.map(loadUser),
- *   Laned.map({ init: () => saveUser, maxConcurrent: 2 }),
+ *   ops.map(loadUser),
+ *   ops.map({ init: () => saveUser, maxConcurrent: 2 }),
  *   { concurrent: 4 },
  * ).toArray();
  * ```

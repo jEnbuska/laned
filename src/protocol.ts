@@ -36,7 +36,7 @@ export type ILanedOperator<TIn, TOut = TIn> = AsyncGenerator<
 type IRunOperator<TIn, TOut = TIn> = () => ILanedOperator<TIn, TOut>;
 
 /**
- * What `Laned(…)` takes as an operator, and `Laned.map(mapper)` returns:
+ * What `Laned(…)` takes as an operator, and `ops.map(mapper)` returns:
  * the function that starts it. `TIn` is what the operator before it writes,
  * and `TOut` what it writes itself. `map` awaits what its mapper returns, so
  * it writes `Awaited` of that.
@@ -90,7 +90,7 @@ export function assertIsOperator(
 ): asserts value is ICreateOperator<any> {
   if (isOperator(value)) return;
   throw new TypeError(
-    `${method}: an operator must be a function, as Laned.map(…) returns, but got ${describe(value)}`,
+    `${method}: an operator must be a function, as ops.map(…) returns, but got ${describe(value)}`,
   );
 }
 

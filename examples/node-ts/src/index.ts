@@ -1,10 +1,10 @@
-import { Laned } from "@jenbuska/laned";
+import { Laned, ops } from "@jenbuska/laned";
 
 // A sync source: filter even numbers and double them
 const evens = await Laned(
   [1, 2, 3, 4, 5, 6],
-  Laned.filter((n) => n % 2 === 0),
-  Laned.map((n) => n * 2),
+  ops.filter((n) => n % 2 === 0),
+  ops.map((n) => n * 2),
 ).toArray();
 
 console.log("Evens x2:", evens); // [4, 8, 12]
@@ -12,8 +12,8 @@ console.log("Evens x2:", evens); // [4, 8, 12]
 // Several operators: take the first 3 odd numbers
 const odds = await Laned(
   [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
-  Laned.filter((n) => n % 2 !== 0),
-  Laned.take(3),
+  ops.filter((n) => n % 2 !== 0),
+  ops.take(3),
 ).toArray();
 
 console.log("First 3 odds:", odds); // [1, 3, 5]
@@ -25,7 +25,7 @@ const upper = await Laned(
     yield "laned";
     yield "world";
   })(),
-  Laned.map((s) => s.toUpperCase()),
+  ops.map((s) => s.toUpperCase()),
 ).toArray();
 
 console.log("Uppercased:", upper); // ["HELLO", "LANED", "WORLD"]
@@ -33,8 +33,8 @@ console.log("Uppercased:", upper); // ["HELLO", "LANED", "WORLD"]
 // A Promise the mapper returns is awaited before the next operator gets it
 const lengths = await Laned(
   ["a", "bb", "ccc"],
-  Laned.map(async (s) => s.length),
-  Laned.filter((length) => length > 1),
+  ops.map(async (s) => s.length),
+  ops.filter((length) => length > 1),
 ).toArray();
 
 console.log("Lengths over 1:", lengths); // [2, 3]

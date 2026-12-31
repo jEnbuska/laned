@@ -12,7 +12,7 @@ import type { ICreateOperator } from "../protocol.ts";
  * @throws {TypeError} When `count` is a symbol or a bigint.
  * @example
  * ```ts
- * await Laned([1, 2, 3], Laned.dropLast(1)).toArray();
+ * await Laned([1, 2, 3], ops.dropLast(1)).toArray();
  * // => [1, 2]
  * ```
  */

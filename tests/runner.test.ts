@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 import {
   Laned,
+  ops,
+  compose,
   type ICreateOperator,
   type ILanedOperator,
 } from "../src/index.ts";
@@ -64,7 +66,7 @@ describe("the source", () => {
     const { source } = trackedAsync([1, 2]);
     const result = Laned(
       source,
-      Laned.map((n) => n * 2),
+      ops.map((n) => n * 2),
     ).toArray();
     expect(await result).toEqual([2, 4]);
   });
@@ -84,7 +86,7 @@ describe("the source", () => {
 
   test("an argument that isn't an operator throws a TypeError", () => {
     const pipeline = Laned as unknown as (...args: unknown[]) => unknown;
-    expect(() => pipeline([1], "no", Laned.take(1))).toThrow(
+    expect(() => pipeline([1], "no", ops.take(1))).toThrow(
       "an operator must be a function",
     );
   });
@@ -103,7 +105,7 @@ describe("the runner reads only what the last operator needs", () => {
     const calls: number[] = [];
     const pipeline = Laned(
       source,
-      Laned.map((n) => calls.push(n)),
+      ops.map((n) => calls.push(n)),
     );
     expect(log.reads).toBe(0);
     expect(calls).toEqual([]);
@@ -113,7 +115,7 @@ describe("the runner reads only what the last operator needs", () => {
 
   test("take(0) reads nothing", async () => {
     const { source, log } = tracked(range(Infinity));
-    expect(await Laned(source, Laned.take(0)).toArray()).toEqual([]);
+    expect(await Laned(source, ops.take(0)).toArray()).toEqual([]);
     expect(log.reads).toBe(0);
   });
 
@@ -129,7 +131,7 @@ describe("the runner reads only what the last operator needs", () => {
         return this;
       },
     };
-    expect(await Laned(source, Laned.take(0)).toArray()).toEqual([]);
+    expect(await Laned(source, ops.take(0)).toArray()).toEqual([]);
     expect(log).toEqual({ reads: 0, returns: 1 });
   });
 
@@ -155,8 +157,8 @@ describe("the runner reads only what the last operator needs", () => {
       const { source, log } = openCountingSource();
       const result = Laned(
         source,
-        Laned.map((n) => n),
-        Laned.take(0),
+        ops.map((n) => n),
+        ops.take(0),
       );
       expect(await result.toArray()).toEqual([]);
       expect(log).toEqual({ opens: 1, reads: 0, returns: 1 });
@@ -166,8 +168,8 @@ describe("the runner reads only what the last operator needs", () => {
       const { source, log } = openCountingSource();
       const result = Laned(
         source,
-        Laned.map((n) => n),
-        Laned.take(0),
+        ops.map((n) => n),
+        ops.take(0),
         { concurrent: [3, "one-per-step"] },
       );
       expect(await result.toArray()).toEqual([]);
@@ -178,8 +180,8 @@ describe("the runner reads only what the last operator needs", () => {
       const { source, log } = openCountingSource();
       const result = Laned(
         source,
-        Laned.map((n) => n),
-        Laned.take(0),
+        ops.map((n) => n),
+        ops.take(0),
         { concurrent: 3 },
       );
       expect(await result.toArray()).toEqual([]);
@@ -190,8 +192,8 @@ describe("the runner reads only what the last operator needs", () => {
       const { source, log } = openCountingSource();
       const result = Laned(
         source,
-        Laned.map((n) => n),
-        Laned.take(0),
+        ops.map((n) => n),
+        ops.take(0),
         { concurrent: [3, "unordered"] },
       );
       expect(await result.toArray()).toEqual([]);
@@ -212,7 +214,7 @@ describe("the runner reads only what the last operator needs", () => {
         return this;
       },
     };
-    expect(await Laned(source, Laned.take(0)).toArray()).toEqual([]);
+    expect(await Laned(source, ops.take(0)).toArray()).toEqual([]);
     expect(log).toEqual({ reads: 0, closed: true });
   });
 
@@ -234,13 +236,13 @@ describe("the runner reads only what the last operator needs", () => {
       await Laned(
         noItems,
         sumOperator,
-        Laned.map((n) => n + 1),
+        ops.map((n) => n + 1),
       ).toArray(),
     ).toEqual([1]);
     expect(
       await Laned(
         noItems,
-        Laned.map((n) => n + 1),
+        ops.map((n) => n + 1),
       ).toArray(),
     ).toEqual([]);
   });
@@ -253,13 +255,13 @@ describe("the runner reads only what the last operator needs", () => {
       traced(
         trace,
         "map",
-        Laned.map((n: number) => n * 10),
+        ops.map((n: number) => n * 10),
       ),
-      traced(trace, "take", Laned.take<number>(0)),
+      traced(trace, "take", ops.take<number>(0)),
       traced(
         trace,
         "after",
-        Laned.map((n: number) => n + 1),
+        ops.map((n: number) => n + 1),
       ),
     );
     expect(await pipeline.toArray()).toEqual([]);
@@ -271,7 +273,7 @@ describe("the runner reads only what the last operator needs", () => {
 
   test("take(2) reads two items and closes the source", async () => {
     const { source, log } = tracked(range(Infinity));
-    expect(await Laned(source, Laned.take(2)).toArray()).toEqual([1, 2]);
+    expect(await Laned(source, ops.take(2)).toArray()).toEqual([1, 2]);
     expect(log).toEqual({ reads: 2, closed: true });
   });
 
@@ -283,19 +285,19 @@ describe("the runner reads only what the last operator needs", () => {
       traced(
         trace,
         "map",
-        Laned.map((n: number) => n * 10),
+        ops.map((n: number) => n * 10),
       ),
       traced(
         trace,
         "later",
-        Laned.map((n: number) => later(n)),
+        ops.map((n: number) => later(n)),
       ),
       traced(
         trace,
         "filter",
-        Laned.filter((n: number) => n === 20),
+        ops.filter((n: number) => n === 20),
       ),
-      traced(trace, "take", Laned.take<number>(1)),
+      traced(trace, "take", ops.take<number>(1)),
     );
     // Nothing is started before the first read.
     expect(trace).toEqual([]);
@@ -332,7 +334,7 @@ describe("the runner reads only what the last operator needs", () => {
     const { source, log } = tracked(range(Infinity));
     const pipeline = Laned(
       source,
-      Laned.map((n) => n),
+      ops.map((n) => n),
     );
     await pipeline.return();
     expect(await pipeline.next()).toEqual({ done: true, value: undefined });
@@ -343,7 +345,7 @@ describe("the runner reads only what the last operator needs", () => {
     const { source, log } = tracked(range(Infinity));
     const result = await Laned(
       source,
-      Laned.takeWhile((n) => n < 3),
+      ops.takeWhile((n) => n < 3),
     ).toArray();
     expect(result).toEqual([1, 2]);
     expect(log).toEqual({ reads: 3, closed: true });
@@ -353,7 +355,7 @@ describe("the runner reads only what the last operator needs", () => {
     const { source, log } = tracked(range(Infinity));
     const result = await Laned(
       source,
-      Laned.takeUntil((n) => n >= 3),
+      ops.takeUntil((n) => n >= 3),
     ).toArray();
     expect(result).toEqual([1, 2, 3]);
     expect(log).toEqual({ reads: 3, closed: true });
@@ -369,7 +371,7 @@ describe("the runner reads only what the last operator needs", () => {
     const { source, log } = tracked(range(Infinity));
     const result = await Laned(
       source,
-      Laned.takeUntil((n) => n >= 3),
+      ops.takeUntil((n) => n >= 3),
     ).toArray();
     expect(result).toEqual(expected);
     expect(log).toEqual(native.log);
@@ -379,7 +381,7 @@ describe("the runner reads only what the last operator needs", () => {
     const { source, log } = tracked(range(Infinity));
     const result = await Laned(
       source,
-      Laned.takeWhile({
+      ops.takeWhile({
         init: () => {
           let ended = false;
           return (n: number) => {
@@ -398,14 +400,14 @@ describe("the runner reads only what the last operator needs", () => {
     const dropped = tracked(range(5));
     const afterTwo = await Laned(
       dropped.source,
-      Laned.dropWhile((n) => n < 3),
+      ops.dropWhile((n) => n < 3),
     ).toArray();
     expect(afterTwo).toEqual([3, 4, 5]);
     expect(dropped.log).toEqual({ reads: 5, closed: true });
     const through = tracked(range(5));
     const afterThree = await Laned(
       through.source,
-      Laned.dropUntil((n) => n >= 3),
+      ops.dropUntil((n) => n >= 3),
     ).toArray();
     expect(afterThree).toEqual([4, 5]);
     expect(through.log).toEqual({ reads: 5, closed: true });
@@ -416,9 +418,9 @@ describe("the runner reads only what the last operator needs", () => {
     const mapped: number[] = [];
     const result = await Laned(
       source,
-      Laned.map((n) => mapped.push(n)),
-      Laned.filter((n) => n % 2 === 0),
-      Laned.take(2),
+      ops.map((n) => mapped.push(n)),
+      ops.filter((n) => n % 2 === 0),
+      ops.take(2),
     ).toArray();
     expect(result).toEqual([2, 4]);
     expect(mapped).toEqual([1, 2, 3, 4]);
@@ -429,8 +431,8 @@ describe("the runner reads only what the last operator needs", () => {
     const { source, log } = tracked(range(Infinity));
     const result = Laned(
       source,
-      Laned.map((n) => later(n)),
-      Laned.take(2),
+      ops.map((n) => later(n)),
+      ops.take(2),
     ).toArray();
     expect(await result).toEqual([1, 2]);
     expect(log).toEqual({ reads: 2, closed: true });
@@ -448,7 +450,7 @@ describe("the runner reads only what the last operator needs", () => {
         inner.closed = true;
       }
     };
-    const result = Laned(source, Laned.flatMap(thrice), Laned.take(4));
+    const result = Laned(source, ops.flatMap(thrice), ops.take(4));
     expect(await result.toArray()).toEqual([1, 1, 1, 2]);
     expect(log).toEqual({ reads: 2, closed: true });
     expect(inner.closed).toBe(true);
@@ -466,7 +468,7 @@ describe("the runner reads only what the last operator needs", () => {
         inner.closed++;
       }
     };
-    const result = Laned(source, Laned.flatMap(thrice), Laned.take(4));
+    const result = Laned(source, ops.flatMap(thrice), ops.take(4));
     expect(await result.toArray()).toEqual([1, 1, 1, 2]);
     expect(log).toEqual({ reads: 2, closed: true });
     // The first one ended by itself, and the second was closed.
@@ -475,7 +477,7 @@ describe("the runner reads only what the last operator needs", () => {
 
   test("dropLast holds its count back, so it reads that far ahead", async () => {
     const { source, log } = tracked(range(Infinity));
-    const result = Laned(source, Laned.dropLast(2), Laned.take(1));
+    const result = Laned(source, ops.dropLast(2), ops.take(1));
     expect(await result.toArray()).toEqual([1]);
     expect(log).toEqual({ reads: 3, closed: true });
   });
@@ -485,7 +487,7 @@ describe("a Promise is awaited before the next operator reads it", () => {
   const double = (n: number) => later(n * 2);
 
   test("a mapper's Promise gives what it resolves to", async () => {
-    const result = await Laned([1, 2], Laned.map(double)).toArray();
+    const result = await Laned([1, 2], ops.map(double)).toArray();
     expect(result).toEqual([2, 4]);
   });
 
@@ -494,8 +496,8 @@ describe("a Promise is awaited before the next operator reads it", () => {
     const seen: unknown[] = [];
     const result = await Laned(
       [later(1), later(2)],
-      Laned.tap((n) => seen.push(n)),
-      Laned.take(1),
+      ops.tap((n) => seen.push(n)),
+      ops.take(1),
     ).toArray();
     expect(result).toEqual([1]);
     expect(seen).toEqual([1]);
@@ -519,22 +521,22 @@ describe("a Promise is awaited before the next operator reads it", () => {
   test("a filter's Promise answers with what it resolves to", async () => {
     const result = await Laned(
       [1, 2, 3],
-      Laned.filter(async (n) => n !== 2),
+      ops.filter(async (n) => n !== 2),
     ).toArray();
     expect(result).toEqual([1, 3]);
   });
 
   test("it awaits one item at a time, in order", async () => {
     const slowFirst = (n: number) => later(n, n === 1 ? 20 : 1);
-    const result = Laned([1, 2, 3], Laned.map(slowFirst)).toArray();
+    const result = Laned([1, 2, 3], ops.map(slowFirst)).toArray();
     expect(await result).toEqual([1, 2, 3]);
   });
 
   test("each operator's Promise is awaited before the one after it", async () => {
     const result = await Laned(
       [1, 2],
-      Laned.map(double),
-      Laned.map(double),
+      ops.map(double),
+      ops.map(double),
     ).toArray();
     expect(result).toEqual([4, 8]);
   });
@@ -562,7 +564,7 @@ describe("errors reach the caller, and the source is closed", () => {
 
   test("a callback that throws, over a sync source", async () => {
     const { source, log } = tracked(range(Infinity));
-    const pipeline = Laned(source, Laned.map(failAtIndex(1)));
+    const pipeline = Laned(source, ops.map(failAtIndex(1)));
     await expect(pipeline.toArray()).rejects.toBe(error);
     expect(log).toEqual({ reads: 2, closed: true });
     await expect(pipeline.toArray()).rejects.toThrow(TypeError); // it was read already
@@ -570,7 +572,7 @@ describe("errors reach the caller, and the source is closed", () => {
 
   test("a callback that throws, over an async source", async () => {
     const { source, log } = trackedAsync(range(Infinity));
-    const pipeline = Laned(source, Laned.map(failAtIndex(1)));
+    const pipeline = Laned(source, ops.map(failAtIndex(1)));
     await expect(pipeline.toArray()).rejects.toBe(error);
     expect(log).toEqual({ reads: 2, closed: true });
   });
@@ -891,15 +893,15 @@ describe("errors reach the caller, and the source is closed", () => {
     test("with concurrent 3 in one-per-step", async () => {
       const pipeline = Laned(
         [1, 2],
-        Laned.flatMap((n) => [n, n + 100]),
-        Laned.map((n) =>
+        ops.flatMap((n) => [n, n + 100]),
+        ops.map((n) =>
           n === 102
             ? later(n, 5).then(() => {
                 throw error;
               })
             : n,
         ),
-        Laned.map((n) => n),
+        ops.map((n) => n),
         { concurrent: [3, "one-per-step"] },
       );
       const seen: number[] = [];
@@ -913,15 +915,15 @@ describe("errors reach the caller, and the source is closed", () => {
     test("with concurrent 3 in many-per-step", async () => {
       const pipeline = Laned(
         [1, 2],
-        Laned.flatMap((n) => [n, n + 100]),
-        Laned.map((n) =>
+        ops.flatMap((n) => [n, n + 100]),
+        ops.map((n) =>
           n === 102
             ? later(n, 5).then(() => {
                 throw error;
               })
             : n,
         ),
-        Laned.map((n) => n),
+        ops.map((n) => n),
         { concurrent: 3 },
       );
       const seen: number[] = [];
@@ -935,15 +937,15 @@ describe("errors reach the caller, and the source is closed", () => {
     test("with concurrent 3 in unordered", async () => {
       const pipeline = Laned(
         [1, 2],
-        Laned.flatMap((n) => [n, n + 100]),
-        Laned.map((n) =>
+        ops.flatMap((n) => [n, n + 100]),
+        ops.map((n) =>
           n === 102
             ? later(n, 5).then(() => {
                 throw error;
               })
             : n,
         ),
-        Laned.map((n) => n),
+        ops.map((n) => n),
         { concurrent: [3, "unordered"] },
       );
       const seen: number[] = [];
@@ -957,15 +959,15 @@ describe("errors reach the caller, and the source is closed", () => {
     test("with concurrent 5 in unordered", async () => {
       const pipeline = Laned(
         [1, 2],
-        Laned.flatMap((n) => [n, n + 100]),
-        Laned.map((n) =>
+        ops.flatMap((n) => [n, n + 100]),
+        ops.map((n) =>
           n === 102
             ? later(n, 5).then(() => {
                 throw error;
               })
             : n,
         ),
-        Laned.map((n) => n),
+        ops.map((n) => n),
         { concurrent: [5, "unordered"] },
       );
       const seen: number[] = [];
@@ -989,8 +991,8 @@ describe("errors reach the caller, and the source is closed", () => {
       })();
       const pipeline = Laned(
         source,
-        Laned.map((n) => n),
-        Laned.take(1),
+        ops.map((n) => n),
+        ops.take(1),
       );
       await expect(pipeline.toArray()).resolves.toEqual([1]);
       expect(log).toEqual(["closed"]);
@@ -1007,8 +1009,8 @@ describe("errors reach the caller, and the source is closed", () => {
       })();
       const pipeline = Laned(
         source,
-        Laned.map((n) => n),
-        Laned.take(1),
+        ops.map((n) => n),
+        ops.take(1),
         { concurrent: [3, "one-per-step"] },
       );
       await expect(pipeline.toArray()).resolves.toEqual([1]);
@@ -1026,8 +1028,8 @@ describe("errors reach the caller, and the source is closed", () => {
       })();
       const pipeline = Laned(
         source,
-        Laned.map((n) => n),
-        Laned.take(1),
+        ops.map((n) => n),
+        ops.take(1),
         { concurrent: 3 },
       );
       await expect(pipeline.toArray()).resolves.toEqual([1]);
@@ -1045,8 +1047,8 @@ describe("errors reach the caller, and the source is closed", () => {
       })();
       const pipeline = Laned(
         source,
-        Laned.map((n) => n),
-        Laned.take(1),
+        ops.map((n) => n),
+        ops.take(1),
         { concurrent: [3, "unordered"] },
       );
       await expect(pipeline.toArray()).resolves.toEqual([1]);
@@ -1085,7 +1087,7 @@ describe("errors reach the caller, and the source is closed", () => {
         const native = () =>
           Iterator.from(unclosableIncrementSource()).map(fail).toArray();
         expect(native).toThrow(error);
-        const pipeline = Laned(unclosableIncrementSource(), Laned.map(fail));
+        const pipeline = Laned(unclosableIncrementSource(), ops.map(fail));
         await expect(pipeline.toArray()).rejects.toBe(error);
       });
 
@@ -1093,7 +1095,7 @@ describe("errors reach the caller, and the source is closed", () => {
         const native = () =>
           Iterator.from(unclosableIncrementSource()).map(fail).toArray();
         expect(native).toThrow(error);
-        const pipeline = Laned(unclosableIncrementSource(), Laned.map(fail), {
+        const pipeline = Laned(unclosableIncrementSource(), ops.map(fail), {
           concurrent: [3, "one-per-step"],
         });
         await expect(pipeline.toArray()).rejects.toBe(error);
@@ -1103,7 +1105,7 @@ describe("errors reach the caller, and the source is closed", () => {
         const native = () =>
           Iterator.from(unclosableIncrementSource()).map(fail).toArray();
         expect(native).toThrow(error);
-        const pipeline = Laned(unclosableIncrementSource(), Laned.map(fail), {
+        const pipeline = Laned(unclosableIncrementSource(), ops.map(fail), {
           concurrent: 3,
         });
         await expect(pipeline.toArray()).rejects.toBe(error);
@@ -1113,7 +1115,7 @@ describe("errors reach the caller, and the source is closed", () => {
         const native = () =>
           Iterator.from(unclosableIncrementSource()).map(fail).toArray();
         expect(native).toThrow(error);
-        const pipeline = Laned(unclosableIncrementSource(), Laned.map(fail), {
+        const pipeline = Laned(unclosableIncrementSource(), ops.map(fail), {
           concurrent: [3, "unordered"],
         });
         await expect(pipeline.toArray()).rejects.toBe(error);
@@ -1130,7 +1132,7 @@ describe("errors reach the caller, and the source is closed", () => {
           return this;
         },
       };
-      const pipeline = Laned(source, Laned.map(fail));
+      const pipeline = Laned(source, ops.map(fail));
       await expect(pipeline.toArray()).rejects.toBe(error);
     });
 
@@ -1190,7 +1192,7 @@ describe("errors reach the caller, and the source is closed", () => {
       const native = () =>
         Iterator.from(unclosableIncrementSource()).take(0).toArray();
       expect(native).toThrow(closeError);
-      const pipeline = Laned(unclosableIncrementSource(), Laned.take(0));
+      const pipeline = Laned(unclosableIncrementSource(), ops.take(0));
       await expect(pipeline.toArray()).rejects.toBe(closeError);
     });
 
@@ -1205,8 +1207,8 @@ describe("errors reach the caller, and the source is closed", () => {
           expect(native).toThrow(error);
           const pipeline = Laned(
             unclosableIncrementSource(),
-            Laned.take(1),
-            Laned.map(fail),
+            ops.take(1),
+            ops.map(fail),
           );
           await expect(pipeline.toArray()).rejects.toBe(error);
         });
@@ -1220,8 +1222,8 @@ describe("errors reach the caller, and the source is closed", () => {
           expect(native).toThrow(error);
           const pipeline = Laned(
             unclosableIncrementSource(),
-            Laned.take(1),
-            Laned.map(fail),
+            ops.take(1),
+            ops.map(fail),
             { concurrent: [3, "one-per-step"] },
           );
           await expect(pipeline.toArray()).rejects.toBe(error);
@@ -1236,8 +1238,8 @@ describe("errors reach the caller, and the source is closed", () => {
           expect(native).toThrow(error);
           const pipeline = Laned(
             unclosableIncrementSource(),
-            Laned.take(1),
-            Laned.map(fail),
+            ops.take(1),
+            ops.map(fail),
             { concurrent: 3 },
           );
           await expect(pipeline.toArray()).rejects.toBe(error);
@@ -1252,8 +1254,8 @@ describe("errors reach the caller, and the source is closed", () => {
           expect(native).toThrow(error);
           const pipeline = Laned(
             unclosableIncrementSource(),
-            Laned.take(1),
-            Laned.map(fail),
+            ops.take(1),
+            ops.map(fail),
             { concurrent: [3, "unordered"] },
           );
           await expect(pipeline.toArray()).rejects.toBe(error);
@@ -1264,8 +1266,8 @@ describe("errors reach the caller, and the source is closed", () => {
         test("one item at a time: the callback's error, for the source is closed only when the reader asks again", async () => {
           const pipeline = Laned(
             unclosableIncrementSource(),
-            Laned.take(1),
-            Laned.map(() => later(undefined, 5).then(fail)),
+            ops.take(1),
+            ops.map(() => later(undefined, 5).then(fail)),
           );
           await expect(pipeline.toArray()).rejects.toBe(error); // one item at a time closes the source when the reader asks again, after the callback
         });
@@ -1273,8 +1275,8 @@ describe("errors reach the caller, and the source is closed", () => {
         test("with concurrent 3 in one-per-step: the source's error", async () => {
           const pipeline = Laned(
             unclosableIncrementSource(),
-            Laned.take(1),
-            Laned.map(() => later(undefined, 5).then(fail)),
+            ops.take(1),
+            ops.map(() => later(undefined, 5).then(fail)),
             { concurrent: [3, "one-per-step"] },
           );
           await expect(pipeline.toArray()).rejects.toBe(closeError); // `take(1)` closes the source as soon as its item is taken
@@ -1283,8 +1285,8 @@ describe("errors reach the caller, and the source is closed", () => {
         test("with concurrent 3 in many-per-step: the source's error", async () => {
           const pipeline = Laned(
             unclosableIncrementSource(),
-            Laned.take(1),
-            Laned.map(() => later(undefined, 5).then(fail)),
+            ops.take(1),
+            ops.map(() => later(undefined, 5).then(fail)),
             { concurrent: 3 },
           );
           await expect(pipeline.toArray()).rejects.toBe(closeError); // `take(1)` closes the source as soon as its item is taken
@@ -1293,8 +1295,8 @@ describe("errors reach the caller, and the source is closed", () => {
         test("with concurrent 3 in unordered: the source's error", async () => {
           const pipeline = Laned(
             unclosableIncrementSource(),
-            Laned.take(1),
-            Laned.map(() => later(undefined, 5).then(fail)),
+            ops.take(1),
+            ops.map(() => later(undefined, 5).then(fail)),
             { concurrent: [3, "unordered"] },
           );
           await expect(pipeline.toArray()).rejects.toBe(closeError); // `take(1)` closes the source as soon as its item is taken
@@ -1305,8 +1307,8 @@ describe("errors reach the caller, and the source is closed", () => {
         test("one item at a time: it is given first, for the source is closed only when the reader asks again", async () => {
           const pipeline = Laned(
             unclosableIncrementSource(),
-            Laned.take(1),
-            Laned.map((n) => later(n * 10, 5)),
+            ops.take(1),
+            ops.map((n) => later(n * 10, 5)),
           );
           expect(await givenBeforeTheError(pipeline)).toEqual([10]); // one item at a time closes the source when the reader asks again, after item 10
         });
@@ -1314,8 +1316,8 @@ describe("errors reach the caller, and the source is closed", () => {
         test("with concurrent 3 in one-per-step: it is not given", async () => {
           const pipeline = Laned(
             unclosableIncrementSource(),
-            Laned.take(1),
-            Laned.map((n) => later(n * 10, 5)),
+            ops.take(1),
+            ops.map((n) => later(n * 10, 5)),
             { concurrent: [3, "one-per-step"] },
           );
           expect(await givenBeforeTheError(pipeline)).toEqual([]); // `take(1)` closes the source as soon as its item is taken
@@ -1324,8 +1326,8 @@ describe("errors reach the caller, and the source is closed", () => {
         test("with concurrent 3 in many-per-step: it is not given", async () => {
           const pipeline = Laned(
             unclosableIncrementSource(),
-            Laned.take(1),
-            Laned.map((n) => later(n * 10, 5)),
+            ops.take(1),
+            ops.map((n) => later(n * 10, 5)),
             { concurrent: 3 },
           );
           expect(await givenBeforeTheError(pipeline)).toEqual([]); // `take(1)` closes the source as soon as its item is taken
@@ -1334,8 +1336,8 @@ describe("errors reach the caller, and the source is closed", () => {
         test("with concurrent 3 in unordered: it is not given", async () => {
           const pipeline = Laned(
             unclosableIncrementSource(),
-            Laned.take(1),
-            Laned.map((n) => later(n * 10, 5)),
+            ops.take(1),
+            ops.map((n) => later(n * 10, 5)),
             { concurrent: [3, "unordered"] },
           );
           expect(await givenBeforeTheError(pipeline)).toEqual([]); // `take(1)` closes the source as soon as its item is taken
@@ -1346,8 +1348,8 @@ describe("errors reach the caller, and the source is closed", () => {
         test("one item at a time", async () => {
           const pipeline = Laned(
             unclosableIncrementSource(),
-            Laned.take(2),
-            Laned.batch(() => true),
+            ops.take(2),
+            ops.batch(() => true),
           );
           expect(await givenBeforeTheError(pipeline)).toEqual([]);
         });
@@ -1355,8 +1357,8 @@ describe("errors reach the caller, and the source is closed", () => {
         test("with concurrent 3 in one-per-step", async () => {
           const pipeline = Laned(
             unclosableIncrementSource(),
-            Laned.take(2),
-            Laned.batch(() => true),
+            ops.take(2),
+            ops.batch(() => true),
             { concurrent: [3, "one-per-step"] },
           );
           expect(await givenBeforeTheError(pipeline)).toEqual([]);
@@ -1365,8 +1367,8 @@ describe("errors reach the caller, and the source is closed", () => {
         test("with concurrent 3 in many-per-step", async () => {
           const pipeline = Laned(
             unclosableIncrementSource(),
-            Laned.take(2),
-            Laned.batch(() => true),
+            ops.take(2),
+            ops.batch(() => true),
             { concurrent: 3 },
           );
           expect(await givenBeforeTheError(pipeline)).toEqual([]);
@@ -1375,8 +1377,8 @@ describe("errors reach the caller, and the source is closed", () => {
         test("with concurrent 3 in unordered", async () => {
           const pipeline = Laned(
             unclosableIncrementSource(),
-            Laned.take(2),
-            Laned.batch(() => true),
+            ops.take(2),
+            ops.batch(() => true),
             { concurrent: [3, "unordered"] },
           );
           expect(await givenBeforeTheError(pipeline)).toEqual([]);
@@ -1405,9 +1407,9 @@ describe("errors reach the caller, and the source is closed", () => {
       test("one item at a time gives what both items give, as natively", async () => {
         const pipeline = Laned(
           unclosableIncrementSource(),
-          Laned.take(2),
-          Laned.flatMap((n) => [n, n + 100]),
-          Laned.map((n) => n),
+          ops.take(2),
+          ops.flatMap((n) => [n, n + 100]),
+          ops.map((n) => n),
         );
         expect(await givenBeforeTheError(pipeline)).toEqual([1, 101, 2, 102]);
       });
@@ -1415,9 +1417,9 @@ describe("errors reach the caller, and the source is closed", () => {
       test("concurrent 2 in one-per-step gives what the first item gives, and nothing of the second", async () => {
         const pipeline = Laned(
           unclosableIncrementSource(),
-          Laned.take(2),
-          Laned.flatMap((n) => [n, n + 100]),
-          Laned.map((n) => n),
+          ops.take(2),
+          ops.flatMap((n) => [n, n + 100]),
+          ops.map((n) => n),
           { concurrent: [2, "one-per-step"] },
         );
         expect(await givenBeforeTheError(pipeline)).toEqual([1, 101]);
@@ -1426,9 +1428,9 @@ describe("errors reach the caller, and the source is closed", () => {
       test("concurrent 2 in many-per-step gives the first of what the first item gives, and nothing of the second", async () => {
         const pipeline = Laned(
           unclosableIncrementSource(),
-          Laned.take(2),
-          Laned.flatMap((n) => [n, n + 100]),
-          Laned.map((n) => n),
+          ops.take(2),
+          ops.flatMap((n) => [n, n + 100]),
+          ops.map((n) => n),
           { concurrent: 2 },
         );
         expect(await givenBeforeTheError(pipeline)).toEqual([1]);
@@ -1437,9 +1439,9 @@ describe("errors reach the caller, and the source is closed", () => {
       test("concurrent 2 in unordered gives the first of what the first item gives, and nothing of the second", async () => {
         const pipeline = Laned(
           unclosableIncrementSource(),
-          Laned.take(2),
-          Laned.flatMap((n) => [n, n + 100]),
-          Laned.map((n) => n),
+          ops.take(2),
+          ops.flatMap((n) => [n, n + 100]),
+          ops.map((n) => n),
           { concurrent: [2, "unordered"] },
         );
         expect(await givenBeforeTheError(pipeline)).toEqual([1]);
@@ -1448,9 +1450,9 @@ describe("errors reach the caller, and the source is closed", () => {
       test("concurrent 5 in unordered gives the first of what the first item gives, and nothing of the second", async () => {
         const pipeline = Laned(
           unclosableIncrementSource(),
-          Laned.take(2),
-          Laned.flatMap((n) => [n, n + 100]),
-          Laned.map((n) => n),
+          ops.take(2),
+          ops.flatMap((n) => [n, n + 100]),
+          ops.map((n) => n),
           { concurrent: [5, "unordered"] },
         );
         expect(await givenBeforeTheError(pipeline)).toEqual([1]);
@@ -1479,8 +1481,8 @@ describe("errors reach the caller, and the source is closed", () => {
           expect(native).toThrow(closeError);
           const pipeline = Laned(
             unclosableIncrementSource(),
-            Laned.map((n) => n),
-            Laned.take(1),
+            ops.map((n) => n),
+            ops.take(1),
           );
           await expect(pipeline.toArray()).rejects.toBe(closeError);
         });
@@ -1494,8 +1496,8 @@ describe("errors reach the caller, and the source is closed", () => {
           expect(native).toThrow(closeError);
           const pipeline = Laned(
             unclosableIncrementSource(),
-            Laned.map((n) => n),
-            Laned.take(1),
+            ops.map((n) => n),
+            ops.take(1),
             { concurrent: [3, "one-per-step"] },
           );
           await expect(pipeline.toArray()).rejects.toBe(closeError);
@@ -1510,8 +1512,8 @@ describe("errors reach the caller, and the source is closed", () => {
           expect(native).toThrow(closeError);
           const pipeline = Laned(
             unclosableIncrementSource(),
-            Laned.map((n) => n),
-            Laned.take(1),
+            ops.map((n) => n),
+            ops.take(1),
             { concurrent: 3 },
           );
           await expect(pipeline.toArray()).rejects.toBe(closeError);
@@ -1526,8 +1528,8 @@ describe("errors reach the caller, and the source is closed", () => {
           expect(native).toThrow(closeError);
           const pipeline = Laned(
             unclosableIncrementSource(),
-            Laned.map((n) => n),
-            Laned.take(1),
+            ops.map((n) => n),
+            ops.take(1),
             { concurrent: [3, "unordered"] },
           );
           await expect(pipeline.toArray()).rejects.toBe(closeError);
@@ -1538,8 +1540,8 @@ describe("errors reach the caller, and the source is closed", () => {
         test("one item at a time", async () => {
           const pipeline = Laned(
             slowUnclosableSource(),
-            Laned.map((n) => n),
-            Laned.take(1),
+            ops.map((n) => n),
+            ops.take(1),
           );
           await expect(pipeline.toArray()).rejects.toBe(closeError);
         });
@@ -1547,8 +1549,8 @@ describe("errors reach the caller, and the source is closed", () => {
         test("with concurrent 3 in one-per-step", async () => {
           const pipeline = Laned(
             slowUnclosableSource(),
-            Laned.map((n) => n),
-            Laned.take(1),
+            ops.map((n) => n),
+            ops.take(1),
             { concurrent: [3, "one-per-step"] },
           );
           await expect(pipeline.toArray()).rejects.toBe(closeError);
@@ -1557,8 +1559,8 @@ describe("errors reach the caller, and the source is closed", () => {
         test("with concurrent 3 in many-per-step", async () => {
           const pipeline = Laned(
             slowUnclosableSource(),
-            Laned.map((n) => n),
-            Laned.take(1),
+            ops.map((n) => n),
+            ops.take(1),
             { concurrent: 3 },
           );
           await expect(pipeline.toArray()).rejects.toBe(closeError);
@@ -1567,8 +1569,8 @@ describe("errors reach the caller, and the source is closed", () => {
         test("with concurrent 3 in unordered", async () => {
           const pipeline = Laned(
             slowUnclosableSource(),
-            Laned.map((n) => n),
-            Laned.take(1),
+            ops.map((n) => n),
+            ops.take(1),
             { concurrent: [3, "unordered"] },
           );
           await expect(pipeline.toArray()).rejects.toBe(closeError);
@@ -1647,7 +1649,7 @@ describe("errors reach the caller, and the source is closed", () => {
         test("one item at a time", async () => {
           const pipeline = Laned(
             slowUnclosableSource(),
-            Laned.map((n) => (n === 2 ? fail() : n)),
+            ops.map((n) => (n === 2 ? fail() : n)),
           );
           await expect(pipeline.toArray()).rejects.toBe(error);
         });
@@ -1655,7 +1657,7 @@ describe("errors reach the caller, and the source is closed", () => {
         test("with concurrent 3 in one-per-step", async () => {
           const pipeline = Laned(
             slowUnclosableSource(),
-            Laned.map((n) => (n === 2 ? fail() : n)),
+            ops.map((n) => (n === 2 ? fail() : n)),
             { concurrent: [3, "one-per-step"] },
           );
           await expect(pipeline.toArray()).rejects.toBe(error);
@@ -1664,7 +1666,7 @@ describe("errors reach the caller, and the source is closed", () => {
         test("with concurrent 3 in many-per-step", async () => {
           const pipeline = Laned(
             slowUnclosableSource(),
-            Laned.map((n) => (n === 2 ? fail() : n)),
+            ops.map((n) => (n === 2 ? fail() : n)),
             { concurrent: 3 },
           );
           await expect(pipeline.toArray()).rejects.toBe(error);
@@ -1673,7 +1675,7 @@ describe("errors reach the caller, and the source is closed", () => {
         test("with concurrent 3 in unordered", async () => {
           const pipeline = Laned(
             slowUnclosableSource(),
-            Laned.map((n) => (n === 2 ? fail() : n)),
+            ops.map((n) => (n === 2 ? fail() : n)),
             { concurrent: [3, "unordered"] },
           );
           await expect(pipeline.toArray()).rejects.toBe(error);
@@ -1692,9 +1694,9 @@ describe("errors reach the caller, and the source is closed", () => {
         expect(native).toThrow(closeError);
         const pipeline = Laned(
           unclosableIncrementSource(),
-          Laned.take(5),
-          Laned.dropLast(1),
-          Laned.take(3),
+          ops.take(5),
+          ops.dropLast(1),
+          ops.take(3),
         );
         await expect(pipeline.toArray()).rejects.toBe(closeError);
       });
@@ -1709,9 +1711,9 @@ describe("errors reach the caller, and the source is closed", () => {
         expect(native).toThrow(closeError);
         const pipeline = Laned(
           unclosableIncrementSource(),
-          Laned.take(5),
-          Laned.dropLast(1),
-          Laned.take(3),
+          ops.take(5),
+          ops.dropLast(1),
+          ops.take(3),
           { concurrent: [3, "one-per-step"] },
         );
         await expect(pipeline.toArray()).rejects.toBe(closeError);
@@ -1727,9 +1729,9 @@ describe("errors reach the caller, and the source is closed", () => {
         expect(native).toThrow(closeError);
         const pipeline = Laned(
           unclosableIncrementSource(),
-          Laned.take(5),
-          Laned.dropLast(1),
-          Laned.take(3),
+          ops.take(5),
+          ops.dropLast(1),
+          ops.take(3),
           { concurrent: 3 },
         );
         await expect(pipeline.toArray()).rejects.toBe(closeError);
@@ -1745,9 +1747,9 @@ describe("errors reach the caller, and the source is closed", () => {
         expect(native).toThrow(closeError);
         const pipeline = Laned(
           unclosableIncrementSource(),
-          Laned.take(5),
-          Laned.dropLast(1),
-          Laned.take(3),
+          ops.take(5),
+          ops.dropLast(1),
+          ops.take(3),
           { concurrent: [3, "unordered"] },
         );
         await expect(pipeline.toArray()).rejects.toBe(closeError);
@@ -1758,7 +1760,7 @@ describe("errors reach the caller, and the source is closed", () => {
       const native = () =>
         Iterator.from(unclosableIncrementSource()).take(1).toArray();
       expect(native).toThrow(closeError);
-      const pipeline = Laned(unclosableIncrementSource(), Laned.take(1));
+      const pipeline = Laned(unclosableIncrementSource(), ops.take(1));
       await expect(pipeline.toArray()).rejects.toBe(closeError);
     });
   });
@@ -1767,7 +1769,7 @@ describe("errors reach the caller, and the source is closed", () => {
     const { source, log } = tracked(range(Infinity));
     const pipeline = Laned(
       source,
-      Laned.map((n) => (n === 2 ? Promise.reject(error) : later(n))),
+      ops.map((n) => (n === 2 ? Promise.reject(error) : later(n))),
     );
     await expect(pipeline.toArray()).rejects.toBe(error);
     expect(log).toEqual({ reads: 2, closed: true });
@@ -1802,13 +1804,13 @@ describe("errors reach the caller, and the source is closed", () => {
       throw undefined;
     };
     const { source, log } = tracked(range(Infinity));
-    const pipeline = Laned(source, Laned.map(throwUndefined));
+    const pipeline = Laned(source, ops.map(throwUndefined));
     await expect(pipeline.toArray()).rejects.toBeUndefined();
     expect(log.closed).toBe(true);
     await expect(
       Laned(
         [1],
-        Laned.map(() => Promise.reject(undefined)),
+        ops.map(() => Promise.reject(undefined)),
       ).toArray(),
     ).rejects.toBeUndefined();
   });
@@ -1843,7 +1845,7 @@ describe("errors reach the caller, and the source is closed", () => {
         expect(native).toThrow(TypeError);
         const pipeline = Laned(
           answeringIncrementSource(undefined),
-          Laned.take(1),
+          ops.take(1),
         );
         await expect(pipeline.toArray()).rejects.toThrow(TypeError);
       });
@@ -1852,7 +1854,7 @@ describe("errors reach the caller, and the source is closed", () => {
         const native = () =>
           Iterator.from(answeringIncrementSource(null)).take(1).toArray();
         expect(native).toThrow(TypeError);
-        const pipeline = Laned(answeringIncrementSource(null), Laned.take(1));
+        const pipeline = Laned(answeringIncrementSource(null), ops.take(1));
         await expect(pipeline.toArray()).rejects.toThrow(TypeError);
       });
 
@@ -1860,7 +1862,7 @@ describe("errors reach the caller, and the source is closed", () => {
         const native = () =>
           Iterator.from(answeringIncrementSource(1)).take(1).toArray();
         expect(native).toThrow(TypeError);
-        const pipeline = Laned(answeringIncrementSource(1), Laned.take(1));
+        const pipeline = Laned(answeringIncrementSource(1), ops.take(1));
         await expect(pipeline.toArray()).rejects.toThrow(TypeError);
       });
 
@@ -1868,7 +1870,7 @@ describe("errors reach the caller, and the source is closed", () => {
         const native = () =>
           Iterator.from(answeringIncrementSource("done")).take(1).toArray();
         expect(native).toThrow(TypeError);
-        const pipeline = Laned(answeringIncrementSource("done"), Laned.take(1));
+        const pipeline = Laned(answeringIncrementSource("done"), ops.take(1));
         await expect(pipeline.toArray()).rejects.toThrow(TypeError);
       });
     });
@@ -1880,7 +1882,7 @@ describe("errors reach the caller, and the source is closed", () => {
         expect(native).toThrow(TypeError);
         const pipeline = Laned(
           answeringIncrementSource(undefined),
-          Laned.take(1),
+          ops.take(1),
           {
             concurrent: [3, "one-per-step"],
           },
@@ -1894,7 +1896,7 @@ describe("errors reach the caller, and the source is closed", () => {
         expect(native).toThrow(TypeError);
         const pipeline = Laned(
           answeringIncrementSource(undefined),
-          Laned.take(1),
+          ops.take(1),
           {
             concurrent: 3,
           },
@@ -1908,7 +1910,7 @@ describe("errors reach the caller, and the source is closed", () => {
         expect(native).toThrow(TypeError);
         const pipeline = Laned(
           answeringIncrementSource(undefined),
-          Laned.take(1),
+          ops.take(1),
           {
             concurrent: [3, "unordered"],
           },
@@ -1926,7 +1928,7 @@ describe("errors reach the caller, and the source is closed", () => {
         expect(() => native.return?.()).toThrow(TypeError);
         const pipeline = Laned(
           answeringIncrementSource(undefined),
-          Laned.map((n) => n),
+          ops.map((n) => n),
         );
         await pipeline.next();
         await expect(pipeline.return()).rejects.toThrow(TypeError);
@@ -1959,7 +1961,7 @@ describe("errors reach the caller, and the source is closed", () => {
         expect(() => native.return?.()).toThrow(TypeError);
         const pipeline = Laned(
           answeringIncrementSource(undefined),
-          Laned.map((n) => n),
+          ops.map((n) => n),
         );
         await expect(pipeline.return()).rejects.toThrow(TypeError);
       });
@@ -1972,7 +1974,7 @@ describe("errors reach the caller, and the source is closed", () => {
       test("over an async source", async () => {
         const pipeline = Laned(
           answeringAsyncIncrementSource(undefined),
-          Laned.map((n) => n),
+          ops.map((n) => n),
         );
         await expect(pipeline.return()).rejects.toThrow(TypeError);
       });
@@ -1984,7 +1986,7 @@ describe("errors reach the caller, and the source is closed", () => {
         expect(native.return?.()).toEqual({ done: true, value: undefined });
         const pipeline = Laned(
           answeringIncrementSource({}),
-          Laned.map((n) => n),
+          ops.map((n) => n),
         );
         expect(await pipeline.return()).toEqual({
           done: true,
@@ -2002,7 +2004,7 @@ describe("errors reach the caller, and the source is closed", () => {
         await expect(native).rejects.toThrow(TypeError);
         const pipeline = Laned(
           answeringAsyncIncrementSource(undefined),
-          Laned.take(1),
+          ops.take(1),
         );
         await expect(pipeline.toArray()).rejects.toThrow(TypeError);
       });
@@ -2010,7 +2012,7 @@ describe("errors reach the caller, and the source is closed", () => {
       test("when the reader returns the pipeline", async () => {
         const pipeline = Laned(
           answeringAsyncIncrementSource(undefined),
-          Laned.map((n) => n),
+          ops.map((n) => n),
         );
         await pipeline.next();
         await expect(pipeline.return()).rejects.toThrow(TypeError);
@@ -2020,7 +2022,7 @@ describe("errors reach the caller, and the source is closed", () => {
     test("one that answers an object is closed with no error", async () => {
       const native = Iterator.from(answeringIncrementSource({})).take(1);
       expect(native.toArray()).toEqual([1]);
-      const pipeline = Laned(answeringIncrementSource({}), Laned.take(1));
+      const pipeline = Laned(answeringIncrementSource({}), ops.take(1));
       expect(await pipeline.toArray()).toEqual([1]);
     });
   });
@@ -2118,14 +2120,14 @@ describe("errors reach the caller, and the source is closed", () => {
 
       test("in Laned, one item at a time", async () => {
         const ran: string[] = [];
-        const pipeline = Laned(nestedBlocksSource(ran), Laned.map(fail));
+        const pipeline = Laned(nestedBlocksSource(ran), ops.map(fail));
         await expect(pipeline.toArray()).rejects.toBe(error);
         expect(ran).toEqual(["inner", "middle", "outer"]);
       });
 
       test("in Laned, with concurrent 3 in one-per-step", async () => {
         const ran: string[] = [];
-        const pipeline = Laned(nestedBlocksSource(ran), Laned.map(fail), {
+        const pipeline = Laned(nestedBlocksSource(ran), ops.map(fail), {
           concurrent: [3, "one-per-step"],
         });
         await expect(pipeline.toArray()).rejects.toBe(error);
@@ -2134,7 +2136,7 @@ describe("errors reach the caller, and the source is closed", () => {
 
       test("in Laned, with concurrent 3 in many-per-step", async () => {
         const ran: string[] = [];
-        const pipeline = Laned(nestedBlocksSource(ran), Laned.map(fail), {
+        const pipeline = Laned(nestedBlocksSource(ran), ops.map(fail), {
           concurrent: 3,
         });
         await expect(pipeline.toArray()).rejects.toBe(error);
@@ -2143,7 +2145,7 @@ describe("errors reach the caller, and the source is closed", () => {
 
       test("in Laned, with concurrent 3 in unordered", async () => {
         const ran: string[] = [];
-        const pipeline = Laned(nestedBlocksSource(ran), Laned.map(fail), {
+        const pipeline = Laned(nestedBlocksSource(ran), ops.map(fail), {
           concurrent: [3, "unordered"],
         });
         await expect(pipeline.toArray()).rejects.toBe(error);
@@ -2178,7 +2180,7 @@ describe("errors reach the caller, and the source is closed", () => {
 
       test("in Laned, one item at a time", async () => {
         const ran: string[] = [];
-        const pipeline = Laned(nestedCallsSource(ran), Laned.map(fail));
+        const pipeline = Laned(nestedCallsSource(ran), ops.map(fail));
         await expect(pipeline.toArray()).rejects.toBe(error);
         expect(ran).toEqual([
           "innermost generator",
@@ -2189,7 +2191,7 @@ describe("errors reach the caller, and the source is closed", () => {
 
       test("in Laned, with concurrent 3 in one-per-step", async () => {
         const ran: string[] = [];
-        const pipeline = Laned(nestedCallsSource(ran), Laned.map(fail), {
+        const pipeline = Laned(nestedCallsSource(ran), ops.map(fail), {
           concurrent: [3, "one-per-step"],
         });
         await expect(pipeline.toArray()).rejects.toBe(error);
@@ -2202,7 +2204,7 @@ describe("errors reach the caller, and the source is closed", () => {
 
       test("in Laned, with concurrent 3 in many-per-step", async () => {
         const ran: string[] = [];
-        const pipeline = Laned(nestedCallsSource(ran), Laned.map(fail), {
+        const pipeline = Laned(nestedCallsSource(ran), ops.map(fail), {
           concurrent: 3,
         });
         await expect(pipeline.toArray()).rejects.toBe(error);
@@ -2215,7 +2217,7 @@ describe("errors reach the caller, and the source is closed", () => {
 
       test("in Laned, with concurrent 3 in unordered", async () => {
         const ran: string[] = [];
-        const pipeline = Laned(nestedCallsSource(ran), Laned.map(fail), {
+        const pipeline = Laned(nestedCallsSource(ran), ops.map(fail), {
           concurrent: [3, "unordered"],
         });
         await expect(pipeline.toArray()).rejects.toBe(error);
@@ -2255,14 +2257,14 @@ describe("errors reach the caller, and the source is closed", () => {
 
       test("in Laned, one item at a time", async () => {
         const ran: string[] = [];
-        const pipeline = Laned(nestedBlocksSource(ran), Laned.take(2));
+        const pipeline = Laned(nestedBlocksSource(ran), ops.take(2));
         expect(await pipeline.toArray()).toEqual([1, 2]);
         expect(ran).toEqual(["inner", "middle", "outer"]);
       });
 
       test("in Laned, with concurrent 3 in one-per-step", async () => {
         const ran: string[] = [];
-        const pipeline = Laned(nestedBlocksSource(ran), Laned.take(2), {
+        const pipeline = Laned(nestedBlocksSource(ran), ops.take(2), {
           concurrent: [3, "one-per-step"],
         });
         expect(await pipeline.toArray()).toEqual([1, 2]);
@@ -2271,7 +2273,7 @@ describe("errors reach the caller, and the source is closed", () => {
 
       test("in Laned, with concurrent 3 in many-per-step", async () => {
         const ran: string[] = [];
-        const pipeline = Laned(nestedBlocksSource(ran), Laned.take(2), {
+        const pipeline = Laned(nestedBlocksSource(ran), ops.take(2), {
           concurrent: 3,
         });
         expect(await pipeline.toArray()).toEqual([1, 2]);
@@ -2280,7 +2282,7 @@ describe("errors reach the caller, and the source is closed", () => {
 
       test("in Laned, with concurrent 3 in unordered", async () => {
         const ran: string[] = [];
-        const pipeline = Laned(nestedBlocksSource(ran), Laned.take(2), {
+        const pipeline = Laned(nestedBlocksSource(ran), ops.take(2), {
           concurrent: [3, "unordered"],
         });
         expect(await pipeline.toArray()).toEqual([1, 2]);
@@ -2324,7 +2326,7 @@ describe("errors reach the caller, and the source is closed", () => {
 
       test("in Laned, one item at a time", async () => {
         const ran: string[] = [];
-        const pipeline = Laned(nestedCallsSource(ran), Laned.take(2));
+        const pipeline = Laned(nestedCallsSource(ran), ops.take(2));
         expect(await pipeline.toArray()).toEqual([1, 2]);
         expect(ran).toEqual([
           "innermost generator",
@@ -2335,7 +2337,7 @@ describe("errors reach the caller, and the source is closed", () => {
 
       test("in Laned, with concurrent 3 in one-per-step", async () => {
         const ran: string[] = [];
-        const pipeline = Laned(nestedCallsSource(ran), Laned.take(2), {
+        const pipeline = Laned(nestedCallsSource(ran), ops.take(2), {
           concurrent: [3, "one-per-step"],
         });
         expect(await pipeline.toArray()).toEqual([1, 2]);
@@ -2348,7 +2350,7 @@ describe("errors reach the caller, and the source is closed", () => {
 
       test("in Laned, with concurrent 3 in many-per-step", async () => {
         const ran: string[] = [];
-        const pipeline = Laned(nestedCallsSource(ran), Laned.take(2), {
+        const pipeline = Laned(nestedCallsSource(ran), ops.take(2), {
           concurrent: 3,
         });
         expect(await pipeline.toArray()).toEqual([1, 2]);
@@ -2361,7 +2363,7 @@ describe("errors reach the caller, and the source is closed", () => {
 
       test("in Laned, with concurrent 3 in unordered", async () => {
         const ran: string[] = [];
-        const pipeline = Laned(nestedCallsSource(ran), Laned.take(2), {
+        const pipeline = Laned(nestedCallsSource(ran), ops.take(2), {
           concurrent: [3, "unordered"],
         });
         expect(await pipeline.toArray()).toEqual([1, 2]);
@@ -2423,8 +2425,8 @@ describe("errors reach the caller, and the source is closed", () => {
       const closed: string[] = [];
       const pipeline = Laned(
         endlessSource(closed),
-        Laned.flatMap(slowlyClosingInner(closed)),
-        Laned.map(failAt20),
+        ops.flatMap(slowlyClosingInner(closed)),
+        ops.map(failAt20),
       );
       await expect(pipeline.toArray()).rejects.toBe(error);
       expect(closed).toEqual(["inner 1", "inner 2", "source"]);
@@ -2434,8 +2436,8 @@ describe("errors reach the caller, and the source is closed", () => {
       const closed: string[] = [];
       const pipeline = Laned(
         endlessSource(closed),
-        Laned.flatMap(slowlyClosingInner(closed)),
-        Laned.map(failAt20),
+        ops.flatMap(slowlyClosingInner(closed)),
+        ops.map(failAt20),
         { concurrent: [3, "one-per-step"] },
       );
       await expect(pipeline.toArray()).rejects.toBe(error);
@@ -2447,8 +2449,8 @@ describe("errors reach the caller, and the source is closed", () => {
       const closed: string[] = [];
       const pipeline = Laned(
         endlessSource(closed),
-        Laned.flatMap(slowlyClosingInner(closed)),
-        Laned.map(failAt20),
+        ops.flatMap(slowlyClosingInner(closed)),
+        ops.map(failAt20),
         { concurrent: 3 },
       );
       await expect(pipeline.toArray()).rejects.toBe(error);
@@ -2460,8 +2462,8 @@ describe("errors reach the caller, and the source is closed", () => {
       const closed: string[] = [];
       const pipeline = Laned(
         endlessSource(closed),
-        Laned.flatMap(slowlyClosingInner(closed)),
-        Laned.map(failAt20),
+        ops.flatMap(slowlyClosingInner(closed)),
+        ops.map(failAt20),
         { concurrent: [3, "unordered"] },
       );
       await expect(pipeline.toArray()).rejects.toBe(error);
@@ -2490,8 +2492,8 @@ describe("errors reach the caller, and the source is closed", () => {
     test("in Laned, one item at a time", async () => {
       const pipeline = Laned(
         [1, 2],
-        Laned.flatMap(innerAnswering(undefined)),
-        Laned.take(1),
+        ops.flatMap(innerAnswering(undefined)),
+        ops.take(1),
       );
       await expect(pipeline.toArray()).rejects.toThrow(TypeError);
     });
@@ -2499,8 +2501,8 @@ describe("errors reach the caller, and the source is closed", () => {
     test("in Laned, with concurrent 3 in one-per-step", async () => {
       const pipeline = Laned(
         [1, 2],
-        Laned.flatMap(innerAnswering(undefined)),
-        Laned.take(1),
+        ops.flatMap(innerAnswering(undefined)),
+        ops.take(1),
         { concurrent: [3, "one-per-step"] },
       );
       await expect(pipeline.toArray()).rejects.toThrow(TypeError);
@@ -2509,8 +2511,8 @@ describe("errors reach the caller, and the source is closed", () => {
     test("in Laned, with concurrent 3 in many-per-step", async () => {
       const pipeline = Laned(
         [1, 2],
-        Laned.flatMap(innerAnswering(undefined)),
-        Laned.take(1),
+        ops.flatMap(innerAnswering(undefined)),
+        ops.take(1),
         { concurrent: 3 },
       );
       await expect(pipeline.toArray()).rejects.toThrow(TypeError);
@@ -2519,8 +2521,8 @@ describe("errors reach the caller, and the source is closed", () => {
     test("in Laned, with concurrent 3 in unordered", async () => {
       const pipeline = Laned(
         [1, 2],
-        Laned.flatMap(innerAnswering(undefined)),
-        Laned.take(1),
+        ops.flatMap(innerAnswering(undefined)),
+        ops.take(1),
         { concurrent: [3, "unordered"] },
       );
       await expect(pipeline.toArray()).rejects.toThrow(TypeError);
@@ -2536,8 +2538,8 @@ describe("errors reach the caller, and the source is closed", () => {
       expect(() => helper.toArray()).toThrow(error);
       const pipeline = Laned(
         [1, 2],
-        Laned.flatMap(innerAnswering(undefined)),
-        Laned.map(fail),
+        ops.flatMap(innerAnswering(undefined)),
+        ops.map(fail),
       );
       await expect(pipeline.toArray()).rejects.toBe(error);
     });
@@ -2545,8 +2547,8 @@ describe("errors reach the caller, and the source is closed", () => {
     test("one that answers an object closes as before", async () => {
       const pipeline = Laned(
         [1, 2],
-        Laned.flatMap(innerAnswering({ done: true, value: undefined })),
-        Laned.take(1),
+        ops.flatMap(innerAnswering({ done: true, value: undefined })),
+        ops.take(1),
       );
       expect(await pipeline.toArray()).toEqual([1]);
     });
@@ -2567,7 +2569,7 @@ describe("every generator is told to return", () => {
       const pipeline = Laned(
         source,
         noting<number>("above", returned, closesSlowly),
-        Laned.map(async (n) => {
+        ops.map(async (n) => {
           if (n === 2) throw failure;
           return n;
         }),
@@ -2591,7 +2593,7 @@ describe("every generator is told to return", () => {
       const pipeline = Laned(
         source,
         noting<number>("above", returned, closesSlowly),
-        Laned.map(async (n) => {
+        ops.map(async (n) => {
           if (n === 2) throw failure;
           return n;
         }),
@@ -2616,7 +2618,7 @@ describe("every generator is told to return", () => {
       const pipeline = Laned(
         source,
         noting<number>("above", returned, closesSlowly),
-        Laned.map(async (n) => {
+        ops.map(async (n) => {
           if (n === 2) throw failure;
           return n;
         }),
@@ -2641,7 +2643,7 @@ describe("every generator is told to return", () => {
       const pipeline = Laned(
         source,
         noting<number>("above", returned, closesSlowly),
-        Laned.map(async (n) => {
+        ops.map(async (n) => {
           if (n === 2) throw failure;
           return n;
         }),
@@ -2664,7 +2666,7 @@ describe("every generator is told to return", () => {
       const pipeline = Laned(
         range(Infinity),
         noting<number>("above", returned, neverCloses),
-        Laned.map(async (n) => {
+        ops.map(async (n) => {
           if (n === 2) throw failure;
           return n;
         }),
@@ -2684,7 +2686,7 @@ describe("every generator is told to return", () => {
       const pipeline = Laned(
         range(Infinity),
         noting<number>("above", returned, neverCloses),
-        Laned.map(async (n) => {
+        ops.map(async (n) => {
           if (n === 2) throw failure;
           return n;
         }),
@@ -2704,7 +2706,7 @@ describe("every generator is told to return", () => {
       const pipeline = Laned(
         range(Infinity),
         noting<number>("above", returned, neverCloses),
-        Laned.map(async (n) => {
+        ops.map(async (n) => {
           if (n === 2) throw failure;
           return n;
         }),
@@ -2724,7 +2726,7 @@ describe("every generator is told to return", () => {
       const pipeline = Laned(
         range(Infinity),
         noting<number>("above", returned, neverCloses),
-        Laned.map(async (n) => {
+        ops.map(async (n) => {
           if (n === 2) throw failure;
           return n;
         }),
@@ -2747,7 +2749,7 @@ describe("every generator is told to return", () => {
       const pipeline = Laned(
         tracked(range(Infinity)).source,
         noting<number>("slow", [], closesSlowly),
-        Laned.take(2),
+        ops.take(2),
       );
       expect(await pipeline.toArray()).toEqual([1, 2]);
       expect(closed).toBe(true);
@@ -2762,7 +2764,7 @@ describe("every generator is told to return", () => {
       const pipeline = Laned(
         tracked(range(Infinity)).source,
         noting<number>("slow", [], closesSlowly),
-        Laned.take(2),
+        ops.take(2),
         { concurrent: [3, "one-per-step"] },
       );
       expect(await pipeline.toArray()).toEqual([1, 2]);
@@ -2778,7 +2780,7 @@ describe("every generator is told to return", () => {
       const pipeline = Laned(
         tracked(range(Infinity)).source,
         noting<number>("slow", [], closesSlowly),
-        Laned.take(2),
+        ops.take(2),
         { concurrent: 3 },
       );
       expect(await pipeline.toArray()).toEqual([1, 2]);
@@ -2794,7 +2796,7 @@ describe("every generator is told to return", () => {
       const pipeline = Laned(
         tracked(range(Infinity)).source,
         noting<number>("slow", [], closesSlowly),
-        Laned.take(2),
+        ops.take(2),
         { concurrent: [3, "unordered"] },
       );
       expect(await pipeline.toArray()).toEqual([1, 2]);
@@ -2812,7 +2814,7 @@ describe("every generator is told to return", () => {
       const pipeline = Laned(
         tracked(range(Infinity)).source,
         noting<number>("above", returned, closesSlowly),
-        Laned.take(1),
+        ops.take(1),
         noting<number>("below", returned),
       );
       expect(await pipeline.toArray()).toEqual([1]);
@@ -2828,7 +2830,7 @@ describe("every generator is told to return", () => {
       const pipeline = Laned(
         tracked(range(Infinity)).source,
         noting<number>("above", returned, closesSlowly),
-        Laned.take(1),
+        ops.take(1),
         noting<number>("below", returned),
         { concurrent: [3, "one-per-step"] },
       );
@@ -2845,7 +2847,7 @@ describe("every generator is told to return", () => {
       const pipeline = Laned(
         tracked(range(Infinity)).source,
         noting<number>("above", returned, closesSlowly),
-        Laned.take(1),
+        ops.take(1),
         noting<number>("below", returned),
         { concurrent: 3 },
       );
@@ -2862,7 +2864,7 @@ describe("every generator is told to return", () => {
       const pipeline = Laned(
         tracked(range(Infinity)).source,
         noting<number>("above", returned, closesSlowly),
-        Laned.take(1),
+        ops.take(1),
         noting<number>("below", returned),
         { concurrent: [3, "unordered"] },
       );
@@ -2895,7 +2897,7 @@ describe("every generator is told to return", () => {
           returnNotingSource(returned),
           noting<number>("first operator", returned),
           noting<number>("second operator", returned),
-          Laned.take(1),
+          ops.take(1),
         );
         expect(await pipeline.toArray()).toEqual([1]);
         expect(returned).toEqual([
@@ -2911,7 +2913,7 @@ describe("every generator is told to return", () => {
           returnNotingSource(returned),
           noting<number>("first operator", returned),
           noting<number>("second operator", returned),
-          Laned.take(1),
+          ops.take(1),
           { concurrent: [3, "one-per-step"] },
         );
         expect(await pipeline.toArray()).toEqual([1]);
@@ -2928,7 +2930,7 @@ describe("every generator is told to return", () => {
           returnNotingSource(returned),
           noting<number>("first operator", returned),
           noting<number>("second operator", returned),
-          Laned.take(1),
+          ops.take(1),
           { concurrent: 3 },
         );
         expect(await pipeline.toArray()).toEqual([1]);
@@ -2945,7 +2947,7 @@ describe("every generator is told to return", () => {
           returnNotingSource(returned),
           noting<number>("first operator", returned),
           noting<number>("second operator", returned),
-          Laned.take(1),
+          ops.take(1),
           { concurrent: [3, "unordered"] },
         );
         expect(await pipeline.toArray()).toEqual([1]);
@@ -2964,7 +2966,7 @@ describe("every generator is told to return", () => {
           returnNotingSource(returned),
           noting<number>("first operator", returned),
           noting<number>("second operator", returned),
-          Laned.take(0),
+          ops.take(0),
         );
         expect(await pipeline.toArray()).toEqual([]);
         expect(returned).toEqual([
@@ -2980,7 +2982,7 @@ describe("every generator is told to return", () => {
           returnNotingSource(returned),
           noting<number>("first operator", returned),
           noting<number>("second operator", returned),
-          Laned.take(0),
+          ops.take(0),
           { concurrent: [3, "one-per-step"] },
         );
         expect(await pipeline.toArray()).toEqual([]);
@@ -2997,7 +2999,7 @@ describe("every generator is told to return", () => {
           returnNotingSource(returned),
           noting<number>("first operator", returned),
           noting<number>("second operator", returned),
-          Laned.take(0),
+          ops.take(0),
           { concurrent: 3 },
         );
         expect(await pipeline.toArray()).toEqual([]);
@@ -3014,7 +3016,7 @@ describe("every generator is told to return", () => {
           returnNotingSource(returned),
           noting<number>("first operator", returned),
           noting<number>("second operator", returned),
-          Laned.take(0),
+          ops.take(0),
           { concurrent: [3, "unordered"] },
         );
         expect(await pipeline.toArray()).toEqual([]);
@@ -3034,7 +3036,7 @@ describe("every generator is told to return", () => {
       const pipeline = Laned(
         tracked(range(Infinity)).source,
         noting<number>("bad", [], failsToClose),
-        Laned.take(2),
+        ops.take(2),
       );
       await expect(pipeline.toArray()).rejects.toBe(closeFailure);
     });
@@ -3045,7 +3047,7 @@ describe("every generator is told to return", () => {
       const pipeline = Laned(
         tracked(range(Infinity)).source,
         noting<number>("bad", [], failsToClose),
-        Laned.take(2),
+        ops.take(2),
         { concurrent: [3, "one-per-step"] },
       );
       await expect(pipeline.toArray()).rejects.toBe(closeFailure);
@@ -3057,7 +3059,7 @@ describe("every generator is told to return", () => {
       const pipeline = Laned(
         tracked(range(Infinity)).source,
         noting<number>("bad", [], failsToClose),
-        Laned.take(2),
+        ops.take(2),
         { concurrent: 3 },
       );
       await expect(pipeline.toArray()).rejects.toBe(closeFailure);
@@ -3069,7 +3071,7 @@ describe("every generator is told to return", () => {
       const pipeline = Laned(
         tracked(range(Infinity)).source,
         noting<number>("bad", [], failsToClose),
-        Laned.take(2),
+        ops.take(2),
         { concurrent: [3, "unordered"] },
       );
       await expect(pipeline.toArray()).rejects.toBe(closeFailure);
@@ -3086,7 +3088,7 @@ describe("every generator is told to return", () => {
       const pipeline = Laned(
         [1],
         noting<number>("slow", [], closesSlowly),
-        Laned.map((n) => later(n, 10)),
+        ops.map((n) => later(n, 10)),
       );
       expect(await pipeline.next()).toEqual({ done: false, value: 1 });
       await pipeline.return();
@@ -3102,7 +3104,7 @@ describe("every generator is told to return", () => {
       const pipeline = Laned(
         [1],
         noting<number>("slow", [], closesSlowly),
-        Laned.map((n) => later(n, 10)),
+        ops.map((n) => later(n, 10)),
         { concurrent: [3, "one-per-step"] },
       );
       expect(await pipeline.next()).toEqual({ done: false, value: 1 });
@@ -3119,7 +3121,7 @@ describe("every generator is told to return", () => {
       const pipeline = Laned(
         [1],
         noting<number>("slow", [], closesSlowly),
-        Laned.map((n) => later(n, 10)),
+        ops.map((n) => later(n, 10)),
         { concurrent: 3 },
       );
       expect(await pipeline.next()).toEqual({ done: false, value: 1 });
@@ -3136,7 +3138,7 @@ describe("every generator is told to return", () => {
       const pipeline = Laned(
         [1],
         noting<number>("slow", [], closesSlowly),
-        Laned.map((n) => later(n, 10)),
+        ops.map((n) => later(n, 10)),
         { concurrent: [3, "unordered"] },
       );
       expect(await pipeline.next()).toEqual({ done: false, value: 1 });
@@ -3160,14 +3162,14 @@ describe("every generator is told to return", () => {
 
     test("one item at a time", async () => {
       const { source, log } = tracked(range(Infinity));
-      const pipeline = Laned(source, Laned.map(failAtItem2));
+      const pipeline = Laned(source, ops.map(failAtItem2));
       await readOneAndLeave(pipeline);
       expect(log.closed).toBe(true);
     });
 
     test("with concurrent 3 in one-per-step", async () => {
       const { source, log } = tracked(range(Infinity));
-      const pipeline = Laned(source, Laned.map(failAtItem2), {
+      const pipeline = Laned(source, ops.map(failAtItem2), {
         concurrent: [3, "one-per-step"],
       });
       await readOneAndLeave(pipeline);
@@ -3176,7 +3178,7 @@ describe("every generator is told to return", () => {
 
     test("with concurrent 3 in many-per-step", async () => {
       const { source, log } = tracked(range(Infinity));
-      const pipeline = Laned(source, Laned.map(failAtItem2), {
+      const pipeline = Laned(source, ops.map(failAtItem2), {
         concurrent: 3,
       });
       await readOneAndLeave(pipeline);
@@ -3185,7 +3187,7 @@ describe("every generator is told to return", () => {
 
     test("with concurrent 3 in unordered", async () => {
       const { source, log } = tracked(range(Infinity));
-      const pipeline = Laned(source, Laned.map(failAtItem2), {
+      const pipeline = Laned(source, ops.map(failAtItem2), {
         concurrent: [3, "unordered"],
       });
       await readOneAndLeave(pipeline);
@@ -3310,7 +3312,7 @@ describe("every generator is told to return", () => {
 
 describe("an operator", () => {
   test("can run in more than one pipeline, each from the start", async () => {
-    const firstTwo = Laned.take<number>(2);
+    const firstTwo = ops.take<number>(2);
     expect(await Laned([1, 2, 3], firstTwo).toArray()).toEqual([1, 2]);
     expect(await Laned([4, 5, 6], firstTwo).toArray()).toEqual([4, 5]);
     expect(await Laned([7, 8, 9], firstTwo, firstTwo).toArray()).toEqual([
@@ -3320,9 +3322,11 @@ describe("an operator", () => {
 
   test("passed already called throws a TypeError, also as the last argument", () => {
     const pipeline = Laned as unknown as (...args: unknown[]) => unknown;
-    const called = Laned.map((n: number) => n)().run();
+    const called = ops
+      .map((n: number) => n)()
+      .run();
     expect(() => pipeline([1], called)).toThrow(TypeError);
-    expect(() => pipeline([1], called, Laned.take(1))).toThrow(TypeError);
+    expect(() => pipeline([1], called, ops.take(1))).toThrow(TypeError);
   });
 
   test("can be one of the caller's own: it reads and writes", async () => {
@@ -3349,7 +3353,7 @@ describe("an operator", () => {
         }
       },
     });
-    const plusOne = () => Laned.map((n: number) => n + 1);
+    const plusOne = () => ops.map((n: number) => n + 1);
     expect(await Laned([1, 2], yielded, plusOne()).toArray()).toEqual([3, 2]);
     expect(await Laned([1, 2], yielded, plusOne()).toArray()).toEqual([3, 2]);
   });
@@ -3368,7 +3372,7 @@ describe("an operator", () => {
         }
       },
     });
-    const stopped = Laned([1, 2, 3], holding, Laned.take(1));
+    const stopped = Laned([1, 2, 3], holding, ops.take(1));
     expect(await stopped.toArray()).toEqual([1]);
     // The generator is returned at that last WRITE, so it goes no further.
     expect(log.closed).toBe(false);
@@ -3402,7 +3406,7 @@ describe("an operator", () => {
     const result = Laned(
       [1, 2],
       promised,
-      Laned.tap((n) => seen.push(n)),
+      ops.tap((n) => seen.push(n)),
     );
     // The reader gets no Promise: the pipeline is an async iterator.
     expect(await result.toArray()).toEqual([2, 4]);
@@ -3418,10 +3422,10 @@ describe("an operator", () => {
       },
     });
     const seen: number[] = [];
-    const tap = () => Laned.tap((n: number) => seen.push(n));
+    const tap = () => ops.tap((n: number) => seen.push(n));
     const pipeline = Laned(
       [1], // One copy: each runner of an "unordered" one would write its own 0.
-      Laned.compose(prepend, tap()),
+      compose(prepend, tap()),
       { concurrent: [2, "one-per-step"] },
     );
     expect(seen).toEqual([]);
@@ -3438,7 +3442,7 @@ describe("an operator", () => {
     const message = 'READ or WRITE message, but got "NEXT"';
     await expect(Laned([1], wrong).toArray()).rejects.toThrow(message);
     await expect(
-      Laned([1], Laned.compose(wrong), {
+      Laned([1], compose(wrong), {
         concurrent: [2, "unordered"],
       }).toArray(),
     ).rejects.toThrow(message);
@@ -3464,7 +3468,7 @@ describe("an operator", () => {
     await expect(alone.next()).rejects.toThrow(message);
     expect(log).toEqual({ reads: 1, closed: true });
     await expect(
-      Laned([1], Laned.compose(bare("concurrent")), {
+      Laned([1], compose(bare("concurrent")), {
         concurrent: [2, "unordered"],
       }).toArray(),
     ).rejects.toThrow(message);
@@ -3477,7 +3481,7 @@ describe("a pipeline is its own async iterator", () => {
   const doubled = () =>
     Laned(
       [1, 2, 3],
-      Laned.map((n) => later(n * 2)),
+      ops.map((n) => later(n * 2)),
     );
 
   test("for await…of reads it", async () => {
@@ -3506,7 +3510,7 @@ describe("a pipeline is its own async iterator", () => {
 
   test("return(), a break and disposing close the source", async () => {
     const returned = trackedAsync(range(Infinity));
-    const pipeline = Laned(returned.source, Laned.drop(0));
+    const pipeline = Laned(returned.source, ops.drop(0));
     await pipeline.next();
     expect(await pipeline.return()).toEqual({ done: true, value: undefined });
     expect(returned.log.closed).toBe(true);
@@ -3551,7 +3555,7 @@ describe("a pipeline is its own async iterator", () => {
       expect(native.log.closes).toBe(1);
 
       const { source, log } = closeCountingSource();
-      const pipeline = Laned(source, Laned.map(double));
+      const pipeline = Laned(source, ops.map(double));
       await pipeline.return();
       await pipeline.return();
       expect(log).toEqual({ reads: 0, closes: 1 });
@@ -3572,7 +3576,7 @@ describe("a pipeline is its own async iterator", () => {
       expect(native.closes).toBe(1);
 
       const log = { closes: 0 };
-      await Laned(made(log), Laned.map(double)).return();
+      await Laned(made(log), ops.map(double)).return();
       expect(log.closes).toBe(1);
     });
 
@@ -3587,7 +3591,7 @@ describe("a pipeline is its own async iterator", () => {
       expect(helper.return?.()).toEqual({ done: true, value: undefined });
 
       const { source, log } = closeCountingSource(fail);
-      const pipeline = Laned(source, Laned.map(double));
+      const pipeline = Laned(source, ops.map(double));
       await expect(pipeline.return()).rejects.toBe(failed);
       expect(await pipeline.return()).toEqual({ done: true, value: undefined });
       expect(await pipeline.next()).toEqual({ done: true, value: undefined });
@@ -3607,7 +3611,7 @@ describe("a pipeline is its own async iterator", () => {
           return this;
         },
       };
-      await Laned(source, Laned.map(double)).return();
+      await Laned(source, ops.map(double)).return();
       expect(closed).toBe(true);
     });
   });
@@ -3615,7 +3619,7 @@ describe("a pipeline is its own async iterator", () => {
 
 describe("a pipeline is read once", () => {
   const double = (n: number) => n * 2;
-  const doubled = () => Laned([1, 2, 3], Laned.map(double));
+  const doubled = () => Laned([1, 2, 3], ops.map(double));
   const alreadyRead = expect.objectContaining({
     name: "TypeError",
     message: expect.stringContaining("already read"),
@@ -3673,7 +3677,7 @@ describe("a pipeline is read once", () => {
 
   describe("of two resolvers called at once the first gets every item, and the second rejects", () => {
     test("one item at a time", async () => {
-      const pipeline = Laned([1, 2, 3, 4], Laned.map(double));
+      const pipeline = Laned([1, 2, 3, 4], ops.map(double));
       const [first, second] = await Promise.allSettled([
         pipeline.toArray(),
         pipeline.first(),
@@ -3686,7 +3690,7 @@ describe("a pipeline is read once", () => {
     });
 
     test("with concurrent 3 in one-per-step", async () => {
-      const pipeline = Laned([1, 2, 3, 4], Laned.map(double), {
+      const pipeline = Laned([1, 2, 3, 4], ops.map(double), {
         concurrent: [3, "one-per-step"],
       });
       const [first, second] = await Promise.allSettled([
@@ -3701,7 +3705,7 @@ describe("a pipeline is read once", () => {
     });
 
     test("with concurrent 3 in many-per-step", async () => {
-      const pipeline = Laned([1, 2, 3, 4], Laned.map(double), {
+      const pipeline = Laned([1, 2, 3, 4], ops.map(double), {
         concurrent: 3,
       });
       const [first, second] = await Promise.allSettled([
@@ -3716,7 +3720,7 @@ describe("a pipeline is read once", () => {
     });
 
     test("with concurrent 3 in unordered", async () => {
-      const pipeline = Laned([1, 2, 3, 4], Laned.map(double), {
+      const pipeline = Laned([1, 2, 3, 4], ops.map(double), {
         concurrent: [3, "unordered"],
       });
       const [first, second] = await Promise.allSettled([
@@ -3792,7 +3796,7 @@ describe("a pipeline is read once", () => {
     test("closes a pipeline that nobody reads", async () => {
       const { source, log } = tracked(range(Infinity));
       source.next(); // a generator that was never started runs no `finally` block
-      const pipeline = Laned(source, Laned.map(double));
+      const pipeline = Laned(source, ops.map(double));
       // @ts-expect-error: a predicate is a function
       await expect(pipeline.find(5)).rejects.toThrow(TypeError);
       expect(log.closed).toBe(true);

@@ -28,8 +28,8 @@ import type { ICreateOperator } from "../protocol.ts";
  * ```ts
  * await Laned(
  *   [1, 2],
- *   Laned.tap((n) => console.log("read", n)),
- *   Laned.map((n) => n * 2),
+ *   ops.tap((n) => console.log("read", n)),
+ *   ops.map((n) => n * 2),
  * ).toArray();
  * // logs "read 1", then "read 2"
  * // => [2, 4]
@@ -43,12 +43,12 @@ import type { ICreateOperator } from "../protocol.ts";
  * const values: (string | number)[] = ["a", "b"];
  * await Laned(
  *   values,
- *   Laned.tap(assertIsString),
- *   Laned.map((text) => text.toUpperCase()),
+ *   ops.tap(assertIsString),
+ *   ops.map((text) => text.toUpperCase()),
  * ).toArray();
  * // => ["A", "B"]
  *
- * await Laned([1, "a"], Laned.tap(assertIsString)).toArray();
+ * await Laned([1, "a"], ops.tap(assertIsString)).toArray();
  * // rejects with TypeError: not a string: 1
  * ```
  */

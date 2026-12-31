@@ -20,7 +20,7 @@ import type { ICreateOperator } from "../protocol.ts";
  * ```ts
  * await Laned(
  *   [1, 2, 4],
- *   Laned.mapPairwise((previous, next) => next - previous),
+ *   ops.mapPairwise((previous, next) => next - previous),
  * ).toArray();
  * // => [1, 2]
  * ```

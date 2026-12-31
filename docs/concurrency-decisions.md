@@ -1704,7 +1704,38 @@ asConcurrentCount(3, "{ concurrent }: the count"); // 3, or a RangeError: never 
 - **A rename only**: what the two functions do, what they throw and their messages are as before, and no test changed. Nothing runs differently, so there is no timeline.
 - **What it contradicts:** decision 27, where the maintainer renamed the same function the other way ("toCount is badly named asCount would be better"), which the words above take back, and where `asCount` "checks a number and gives it back": for `"2"`, `1.5` and `-0.5` it gives back another number. And decision 46's "`asCount(method, count)` of `operators/utils.ts` keeps its name".
 
-### 50. `…While` looks for the first item its predicate is falsy for, and `…Until` for the first it is truthy for
+### 50. The operators are the export `ops`, `compose` is an export of its own, and `Laned` is the function alone
+
+Decided 2026-12-31, in this repository ([#32](https://github.com/jEnbuska/laned/issues/32)). Every operator was a property of the `Laned` function, so `Laned` was both what runs a pipeline and the prefix of every step in it. The maintainer: "I would like to explore would it make positive sense to export the operators and Laned function separatelly", and on what counts: "I dont care so much about the bundle size. I'm more insterested in the developer experience". Asked what the export is called, `ops` or `operators`: "ops". Asked whether the operators stay on `Laned` for a while, marked `@deprecated`: "no @deprecated needed just remove the old". Asked whether `compose` becomes `ops.compose(…)` or stays `Laned.compose(…)`: "maybe move compose to it's own exported member".
+
+```ts
+import { Laned, ops, compose } from "@jenbuska/laned";
+
+const shortWords = compose(
+  ops.map((word: string) => word.trim()),
+  ops.filter((word) => word.length < 5),
+);
+
+await Laned([" tea ", " coffee "], shortWords, ops.take(1)).toArray();
+// => ["tea"]
+```
+
+| Before                                         | Now                                 |
+| ---------------------------------------------- | ----------------------------------- |
+| `Laned.map(mapper)`                            | `ops.map(mapper)`                   |
+| `Laned.take(2)`                                | `ops.take(2)`                       |
+| `Laned.compose(a, b)`                          | `compose(a, b)`                     |
+| `ILaned`, with the operators as its properties | `ILaned`, the function's signatures |
+
+- **`ops` is a module namespace**: `src/ops.ts` exports the eleven operators that take a pipeline's items (`map`, `filter`, `tap`, `take`, `takeWhile`, `drop`, `dropLast`, `flat`, `flatMap`, `mapPairwise` and `batch`), and `src/index.ts` exports it with `export * as ops`. So an editor lists those eleven after `ops.`, each with its own JSDoc. After `Laned.` it listed 21 entries before: the twelve mixed with `apply`, `bind`, `call` and the other properties of a function (measured for the ticket with TypeScript's language service over `dist/index.d.ts`).
+- **`compose` is not in `ops`**: it takes operators and makes one of them, where the others take a pipeline's items. It is imported by its own name.
+- **`Laned` has nothing on it**, at run time and in its type: `Object.keys(Laned)` is `[]`, and `Laned.map` is a type error. Nothing is kept as `@deprecated`.
+- **A rename only**: no operator's signature, behaviour or message changes, except the message that named `Laned.map(…)` as what an operator is (`assertIsOperator` in `src/protocol.ts`), which says `ops.map(…)`. Every case that was in `tests/types.test.ts` passes with only the prefix changed, so nothing that inferred its types needs a type argument or an annotation now. Nothing runs differently, so there is no timeline.
+- **It is not for size.** Measured on 2026-12-31 with rolldown 1.6.0, minified: an app that uses `ops.map` alone, bundled against the built `dist/index.js` (17.9 kB), is 14.8 kB and still holds every operator, since the build turns the namespace into one object, which a bundler keeps whole.
+- **The decisions above keep the code they were written with**: where decisions 1 to 49, the traces and the examples below say `Laned.map(…)` or `Laned.compose(…)`, read `ops.map(…)` and `compose(…)`.
+- **What it contradicts:** nothing about how a pipeline runs. It replaces where the operators are reached from in every decision before it, and the `Laned.utils` that the helpers of a callback were to go under (`src/operators/CLAUDE.md`, "Adding an operator") has no `Laned` to hang from as the operators did: where the helpers live is [#26](https://github.com/jEnbuska/laned/issues/26)'s question.
+
+### 51. `…While` looks for the first item its predicate is falsy for, and `…Until` for the first it is truthy for
 
 Decided 2026-12-31, in this repository ([#36](https://github.com/jEnbuska/laned/issues/36)), which adds `takeUntil`, `dropWhile` and `dropUntil` beside `takeWhile`. The maintainer, on `takeUntil`: "I think that might be useful though it might confuse users which one to use takeWhile or takeUntil." Asked what `dropUntil((n) => n >= 5)` gives over `[1, 2, 5, 1, 3]`, where the Planning session had written `[5, 1, 3]`: "Why does not dropUntil((n) => n >= 5) return 1,3 ?" So the item that matches is dropped too, and one rule holds for the four:
 
@@ -1716,22 +1747,22 @@ Each over a source that shows what it keeps:
 ```ts
 await Laned(
   [1, 1, 1, 2],
-  Laned.takeWhile((n) => n === 1),
+  ops.takeWhile((n) => n === 1),
 ).toArray();
 // => [1, 1, 1]
 await Laned(
   [1, 1, 1, 2, 3],
-  Laned.takeUntil((n) => n === 2),
+  ops.takeUntil((n) => n === 2),
 ).toArray();
 // => [1, 1, 1, 2]
 await Laned(
   [1, 2, 2, 2],
-  Laned.dropWhile((n) => n === 1),
+  ops.dropWhile((n) => n === 1),
 ).toArray();
 // => [2, 2, 2]
 await Laned(
   [1, 2, 3, 3, 3],
-  Laned.dropUntil((n) => n === 2),
+  ops.dropUntil((n) => n === 2),
 ).toArray();
 // => [3, 3, 3]
 ```
@@ -1768,6 +1799,7 @@ dropWhile((n) => n < 5): [5, 1, 3]       a filter that remembers: [5, 1, 3]     
 - **With a `concurrent` above 1** the logs above are the same when the operator is the pipeline's only one, measured with `{ concurrent: 3 }`. After an operator that takes uneven times, "many-per-step" and "one-per-step" give what one item at a time gives, since they give every operator the items in the source's order. In "unordered" each works on the items as they get to it: with the third item the first to arrive, `takeUntil((n) => n === 3)` gave `[3]`, and `dropWhile((n) => n !== 3)` gave all six items of `[1, 2, 3, 4, 5, 6]`, 3 first. What is read ahead before an operator that stops is as before `take`: over an endless source, after a `map` that takes 5 ms, `takeUntil((n) => n >= 3)` had read 3 items with one item at a time, 4 in "one-per-step" and 5 in "many-per-step" and "unordered", each with a `concurrent` of 3, and `take(3)` the same.
 - **The names start with `drop`, not `skip`**: the maintainer asked "or should it be called dropWhile drop... etc?", and laned has `drop` and `dropLast`, as the native Iterator helper is `drop`.
 - **The JSDoc of each of the four names the operator a reader may have wanted instead**, with one simple `@example`: the four above. The maintainer: "I think the examples could be more simple in JSDocs. Example with source : [1,1,1,2]", and then, since `dropUntil((n) => n === 2)` gives `[]` over that one, "empty array return does not tell much", and after trying one source for the four: "Or depending on the case to clearly show what is kept". So each has a source of its own, the ones the maintainer wrote, and no example here gives an empty array or the whole source. Neither does the README's table, where the four are compared over one source, `[1, 2, 5, 1, 3]`, each with the predicate that cuts it at the `5` (the maintainer, 2026-12-31, asked whether it should lose its rows that gave `[]` or the whole source: "Change it too"). The ticket's two tables, with the rows where nothing or everything matches, are in the tests.
+- **They are three more exports of `src/ops.ts`** (decision 50, which counted eleven there): `ops.takeUntil`, `ops.dropWhile` and `ops.dropUntil`.
 - **What it contradicts:** nothing. `takeWhile` does what it did, and only its JSDoc changed. The protocol has no new message or field, and nothing in `src/pipeline` or `src/runners` knows of the three.
 - **The tests:** the rows of both tables in `tests/operators.test.ts`, what is read and closed in `tests/runner.test.ts`, the orders in `tests/orders.test.ts`, a definition in `tests/statefulCallback.test.ts`, and the types in `tests/types.test.ts`.
 
