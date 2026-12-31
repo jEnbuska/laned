@@ -7,8 +7,13 @@ import type { ICreateOperator } from "../protocol.ts";
 
 /**
  * Gives items until `predicate` returns a falsy value for one, then
- * finishes: that item and everything after it are not given, and the source
+ * finishes: that item is not given, nor is anything after it, and the source
  * is closed.
+ *
+ * To give the item that ends it too, use `takeUntil`, whose predicate says
+ * which item is the last: `takeUntil(predicate)` is not
+ * `takeWhile(predicate)` and one item more. To drop the first items and give
+ * the rest instead, use `dropWhile`.
  *
  * A `Promise` the predicate returns is awaited. It is asked about one item
  * at a time, whatever the pipeline's `concurrent` is: in the source's order
@@ -24,8 +29,8 @@ import type { ICreateOperator } from "../protocol.ts";
  *   definition.
  * @example
  * ```ts
- * await Laned([1, 2, 5, 1], Laned.takeWhile((n) => n < 3)).toArray();
- * // => [1, 2]
+ * await Laned([1, 1, 1, 2], Laned.takeWhile((n) => n === 1)).toArray();
+ * // => [1, 1, 1]
  * ```
  */
 export function takeWhile<T, R extends T>(

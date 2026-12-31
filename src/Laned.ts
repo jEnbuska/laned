@@ -2,12 +2,15 @@ import { batch } from "./operators/batch.ts";
 import { compose } from "./operators/compose.ts";
 import { drop } from "./operators/drop.ts";
 import { dropLast } from "./operators/dropLast.ts";
+import { dropUntil } from "./operators/dropUntil.ts";
+import { dropWhile } from "./operators/dropWhile.ts";
 import { filter } from "./operators/filter.ts";
 import { flat } from "./operators/flat.ts";
 import { flatMap } from "./operators/flatMap.ts";
 import { map } from "./operators/map.ts";
 import { mapPairwise } from "./operators/mapPairwise.ts";
 import { take } from "./operators/take.ts";
+import { takeUntil } from "./operators/takeUntil.ts";
 import { takeWhile } from "./operators/takeWhile.ts";
 import { tap } from "./operators/tap.ts";
 import type { ILanedCompose, ILanedSignatures } from "./overloads.ts";
@@ -22,10 +25,28 @@ const lanedOperators = {
   tap,
   /** Gives the first `count` items, then closes the source. */
   take,
-  /** Gives items until `predicate(item, index)` is falsy for one. */
+  /**
+   * Gives items until `predicate(item, index)` is falsy for one, and not
+   * that item.
+   */
   takeWhile,
+  /**
+   * Gives items until `predicate(item, index)` is truthy for one, and that
+   * item too.
+   */
+  takeUntil,
   /** Gives every item after the first `count`. */
   drop,
+  /**
+   * Drops items until `predicate(item, index)` is falsy for one, and gives
+   * that item and the rest.
+   */
+  dropWhile,
+  /**
+   * Drops items until `predicate(item, index)` is truthy for one, drops
+   * that item too, and gives the rest.
+   */
+  dropUntil,
   /** Gives every item but the last `count`. */
   dropLast,
   /** Gives the items of each item that is an array, `depth` levels deep. */
@@ -61,8 +82,8 @@ export type ILaned = ILanedSignatures & typeof lanedOperators;
  *   operator gets it: one item at a time and in order, unless the options
  *   say `concurrent`.
  * - The operators are functions on `Laned`: `Laned.map`, `filter`, `tap`,
- *   `take`, `takeWhile`, `drop`, `dropLast`, `flat`, `flatMap`,
- *   `mapPairwise`, `batch` and `compose`.
+ *   `take`, `takeWhile`, `takeUntil`, `drop`, `dropWhile`, `dropUntil`,
+ *   `dropLast`, `flat`, `flatMap`, `mapPairwise`, `batch` and `compose`.
  *
  * @param source An iterable, an iterator or an async iterable. A `Promise`
  *   of one is not a source: `await` it first.
