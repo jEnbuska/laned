@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { Laned, type ICreateOperator } from "../src/index.ts";
+import { Laned, ops, type ICreateOperator } from "../src/index.ts";
 import { gathered, later, range, tracked } from "./utils.ts";
 
 // Laned.compose(…operators): one operator made of several.
@@ -24,10 +24,10 @@ describe("without options", () => {
   test("gives what its operators give when they are written out", async () => {
     const operators = () =>
       [
-        Laned.map((n: number) => n + 1),
-        Laned.filter((n: number) => later(n !== 3)),
-        Laned.flatMap((n: number) => [n, n]),
-        Laned.drop<number>(1),
+        ops.map((n: number) => n + 1),
+        ops.filter((n: number) => later(n !== 3)),
+        ops.flatMap((n: number) => [n, n]),
+        ops.drop<number>(1),
       ] as const;
     const source = [1, 2, 3, 4];
     const written = await Laned(source, ...operators()).toArray();
@@ -42,7 +42,7 @@ describe("without options", () => {
   test("has one item at a time, and reads only what is asked for", async () => {
     const { source, log } = tracked(range(Infinity));
     const { mapper, log: running } = slowMapper();
-    const composed = Laned.compose(Laned.map(mapper), Laned.map(mapper));
+    const composed = Laned.compose(ops.map(mapper), ops.map(mapper));
     const pipeline = Laned(source, composed);
     expect(log.reads).toBe(0);
     expect(await pipeline.next()).toEqual({ done: false, value: 1 });
@@ -57,7 +57,7 @@ describe("without options", () => {
 describe("the concurrent option of a pipeline", () => {
   test("is for all of its operators", async () => {
     const { mapper, log } = slowMapper((n) => n);
-    const result = Laned([60, 20, 40, 10], Laned.map(mapper), Laned.take(3), {
+    const result = Laned([60, 20, 40, 10], ops.map(mapper), ops.take(3), {
       concurrent: [3, "unordered"],
     }).toArray();
     // The first three to get to `take`: 10 is read when 20 is ready.
@@ -76,10 +76,10 @@ describe("the concurrent option of a pipeline", () => {
     const result = Laned(
       [1, 2, 3, 4, 5, 6],
       // 2 and 3 are still in it when `take` has 1, and nobody waits for them.
-      Laned.map(countingMapper((n) => (n === 1 ? 5 : 60))),
-      Laned.take(1),
-      Laned.flatMap((n) => [n, n, n]),
-      Laned.map(countingMapper(() => 20)),
+      ops.map(countingMapper((n) => (n === 1 ? 5 : 60))),
+      ops.take(1),
+      ops.flatMap((n) => [n, n, n]),
+      ops.map(countingMapper(() => 20)),
       { concurrent: 3 },
     ).toArray();
     expect(await result).toEqual([1, 1, 1]);
@@ -92,7 +92,7 @@ describe("the concurrent option of a pipeline", () => {
     const { source, log } = tracked(range(Infinity));
     const result = Laned(
       source,
-      Laned.map((n) => later(n, 50)),
+      ops.map((n) => later(n, 50)),
       { concurrent: [2, "unordered"], signal: controller.signal },
     ).toArray();
     setTimeout(() => controller.abort("enough"), 5);
@@ -105,7 +105,7 @@ describe("the concurrent option of a pipeline", () => {
     const started: number[] = [];
     const pipeline = Laned(
       source,
-      Laned.map((n) => {
+      ops.map((n) => {
         started.push(n);
         return later(n, 5);
       }),
@@ -137,9 +137,9 @@ describe("the concurrent option of a pipeline", () => {
       const log: string[] = [];
       const result = Laned(
         slowClosingSource(log),
-        Laned.take(2),
-        Laned.batch(() => true), // it gives its group only once there are no more items
-        Laned.tap((group) => log.push(`after ${group.join()}`)),
+        ops.take(2),
+        ops.batch(() => true), // it gives its group only once there are no more items
+        ops.tap((group) => log.push(`after ${group.join()}`)),
         { concurrent: undefined },
       );
       expect(await result.toArray()).toEqual([[1, 2]]);
@@ -150,9 +150,9 @@ describe("the concurrent option of a pipeline", () => {
       const log: string[] = [];
       const result = Laned(
         slowClosingSource(log),
-        Laned.take(2),
-        Laned.batch(() => true), // it gives its group only once there are no more items
-        Laned.tap((group) => log.push(`after ${group.join()}`)),
+        ops.take(2),
+        ops.batch(() => true), // it gives its group only once there are no more items
+        ops.tap((group) => log.push(`after ${group.join()}`)),
         { concurrent: 1 },
       );
       expect(await result.toArray()).toEqual([[1, 2]]);
@@ -163,9 +163,9 @@ describe("the concurrent option of a pipeline", () => {
       const log: string[] = [];
       const result = Laned(
         slowClosingSource(log),
-        Laned.take(2),
-        Laned.batch(() => true), // it gives its group only once there are no more items
-        Laned.tap((group) => log.push(`after ${group.join()}`)),
+        ops.take(2),
+        ops.batch(() => true), // it gives its group only once there are no more items
+        ops.tap((group) => log.push(`after ${group.join()}`)),
         { concurrent: [1, "one-per-step"] },
       );
       expect(await result.toArray()).toEqual([[1, 2]]);
@@ -178,7 +178,7 @@ describe("the concurrent option of a pipeline", () => {
       await Laned([1, 2], { concurrent: [2, "unordered"] }).toArray(),
     ).toEqual([1, 2]);
     expect(
-      await Laned([1, 2], Laned.take(1), {
+      await Laned([1, 2], ops.take(1), {
         concurrent: undefined,
       }).toArray(),
     ).toEqual([1]);
@@ -187,7 +187,7 @@ describe("the concurrent option of a pipeline", () => {
 
 describe("a composed operator", () => {
   test("starts from the beginning in each pipeline, and each time it's in one", async () => {
-    const firstTwo = Laned.compose(Laned.take<number>(2));
+    const firstTwo = Laned.compose(ops.take<number>(2));
     expect(
       await Laned([1, 2, 3], firstTwo, { concurrent: 2 }).toArray(),
     ).toEqual([1, 2]);
@@ -201,7 +201,7 @@ describe("a composed operator", () => {
 
   test("takes no options: `concurrent` is the pipeline's", () => {
     const untypedCompose = Laned.compose as (...rest: unknown[]) => unknown;
-    const double = Laned.map((n: number) => n * 2);
+    const double = ops.map((n: number) => n * 2);
     expect(() => untypedCompose(double, { concurrent: 2 })).toThrow(TypeError);
     expect(() => untypedCompose(double, { concurrent: 2 })).toThrow(
       "it takes only operators",
@@ -210,15 +210,15 @@ describe("a composed operator", () => {
   });
 
   test("is run by a pipeline, and can't be created by itself", () => {
-    const composed = Laned.compose(Laned.map((n: number) => n * 2));
+    const composed = Laned.compose(ops.map((n: number) => n * 2));
     expect(() => composed()).toThrow("is run by the pipeline it is in");
   });
 
   test("takes arguments from a function around it", async () => {
     const multiplesOf = (n: number) =>
       Laned.compose(
-        Laned.map((item: number) => item * n),
-        Laned.filter((item) => item % 2 === 0),
+        ops.map((item: number) => item * n),
+        ops.filter((item) => item % 2 === 0),
       );
     expect(await Laned([1, 2], multiplesOf(3)).toArray()).toEqual([6]);
     expect(await Laned([1, 2], multiplesOf(2)).toArray()).toEqual([2, 4]);
@@ -228,7 +228,7 @@ describe("a composed operator", () => {
 describe("a callback's Promise in a concurrent one", () => {
   test("gives each item as it settles, not in the source's order", async () => {
     const { mapper } = slowMapper((n) => n);
-    const result = Laned([30, 10, 20], Laned.compose(Laned.map(mapper)), {
+    const result = Laned([30, 10, 20], Laned.compose(ops.map(mapper)), {
       concurrent: [3, "unordered"],
     }).toArray();
     expect(await result).toEqual([10, 20, 30]);
@@ -238,7 +238,7 @@ describe("a callback's Promise in a concurrent one", () => {
     const { mapper, log } = slowMapper();
     const result = Laned(
       [1, 2, 3, 4, 5, 6, 7],
-      Laned.compose(Laned.map(mapper)),
+      Laned.compose(ops.map(mapper)),
       { concurrent: [3, "unordered"] },
     ).toArray();
     expect((await result).toSorted()).toEqual([1, 2, 3, 4, 5, 6, 7]);
@@ -247,7 +247,7 @@ describe("a callback's Promise in a concurrent one", () => {
 
   test("starts the next item as soon as one settles", async () => {
     const { mapper, log } = slowMapper((n) => (n === 1 ? 40 : 5));
-    const result = Laned([1, 2, 3, 4], Laned.compose(Laned.map(mapper)), {
+    const result = Laned([1, 2, 3, 4], Laned.compose(ops.map(mapper)), {
       concurrent: [2, "unordered"],
     }).toArray();
     expect(await result).toEqual([2, 3, 4, 1]);
@@ -256,7 +256,7 @@ describe("a callback's Promise in a concurrent one", () => {
 
   test("outside concurrent, one Promise is awaited at a time, in order", async () => {
     const { mapper, log } = slowMapper((n) => 10 - n);
-    const result = Laned([1, 2, 3], Laned.map(mapper)).toArray();
+    const result = Laned([1, 2, 3], ops.map(mapper)).toArray();
     expect(await result).toEqual([1, 2, 3]);
     expect(log.most).toBe(1);
   });
@@ -264,12 +264,9 @@ describe("a callback's Promise in a concurrent one", () => {
   test("reads the source no more than `count` items ahead", async () => {
     const { source, log } = tracked(range(Infinity));
     const { mapper } = slowMapper();
-    const result = Laned(
-      source,
-      Laned.compose(Laned.map(mapper)),
-      Laned.take(1),
-      { concurrent: 2 },
-    ).toArray();
+    const result = Laned(source, Laned.compose(ops.map(mapper)), ops.take(1), {
+      concurrent: 2,
+    }).toArray();
     expect(await result).toEqual([1]);
     // The pipeline holds 2 items, and `take` has enough with the first.
     expect(log).toEqual({ reads: 2, closed: true });
@@ -280,9 +277,9 @@ describe("a callback's Promise in a concurrent one", () => {
     const result = Laned(
       [1, 2, 3, 4, 5, 6],
       Laned.compose(
-        Laned.map(mapper),
-        Laned.filter((n) => n !== 3),
-        Laned.map(mapper),
+        ops.map(mapper),
+        ops.filter((n) => n !== 3),
+        ops.map(mapper),
       ),
       { concurrent: [2, "unordered"] },
     ).toArray();
@@ -299,7 +296,7 @@ describe("a callback's Promise in a concurrent one", () => {
     };
     await Laned(
       [40, 5],
-      Laned.compose(Laned.map(step("first")), Laned.map(step("second"))),
+      Laned.compose(ops.map(step("first")), ops.map(step("second"))),
       { concurrent: [2, "unordered"] },
     ).consume();
     expect(order).toEqual(["first 5", "second 5", "first 40", "second 40"]);
@@ -312,7 +309,7 @@ describe("a callback's Promise in a concurrent one", () => {
       yield 20;
     })();
     const { mapper, log } = slowMapper((n) => n);
-    const result = Laned(asyncSource, Laned.compose(Laned.map(mapper)), {
+    const result = Laned(asyncSource, Laned.compose(ops.map(mapper)), {
       concurrent: [3, "unordered"],
     }).toArray();
     expect(await result).toEqual([10, 20, 30]);
@@ -322,13 +319,13 @@ describe("a callback's Promise in a concurrent one", () => {
 
 describe("a concurrent block", () => {
   test("gives what its operators give, with and without a Promise", async () => {
-    const result = Laned([1, 2], Laned.compose(Laned.map((n) => n * 2)), {
+    const result = Laned([1, 2], Laned.compose(ops.map((n) => n * 2)), {
       concurrent: [3, "unordered"],
     }).toArray();
     expect(await result).toEqual([2, 4]);
     const awaited = await Laned(
       [1, 2],
-      Laned.compose(Laned.map((n) => later(n * 2))),
+      Laned.compose(ops.map((n) => later(n * 2))),
       { concurrent: [3, "unordered"] },
     ).toArray();
     expect(awaited.toSorted((a, b) => a - b)).toEqual([2, 4]);
@@ -338,7 +335,7 @@ describe("a concurrent block", () => {
     const { mapper } = slowMapper((n) => n);
     const result = Laned(
       [30, 10, 20],
-      Laned.compose(Laned.map(mapper), gathered<number>()),
+      Laned.compose(ops.map(mapper), gathered<number>()),
       { concurrent: [3, "unordered"] },
     ).toArray();
     expect(await result).toEqual([[10, 20, 30]]);
@@ -349,7 +346,7 @@ describe("a concurrent block", () => {
       const { mapper, log } = slowMapper();
       const result = Laned(
         [1, 2, 3, 4, 5, 6],
-        Laned.compose(Laned.filter(mapper)),
+        Laned.compose(ops.filter(mapper)),
         { concurrent: [3, "unordered"] },
       ).toArray();
       expect((await result).toSorted()).toEqual([1, 2, 3, 4, 5, 6]);
@@ -358,11 +355,9 @@ describe("a concurrent block", () => {
 
     test("the callback of a tap", async () => {
       const { mapper, log } = slowMapper();
-      const result = Laned(
-        [1, 2, 3, 4, 5, 6],
-        Laned.compose(Laned.tap(mapper)),
-        { concurrent: [3, "unordered"] },
-      ).toArray();
+      const result = Laned([1, 2, 3, 4, 5, 6], Laned.compose(ops.tap(mapper)), {
+        concurrent: [3, "unordered"],
+      }).toArray();
       expect((await result).toSorted()).toEqual([1, 2, 3, 4, 5, 6]);
       expect(log.most).toBe(3);
     });
@@ -371,7 +366,7 @@ describe("a concurrent block", () => {
   test("gives the items an async filter keeps, as it answers", async () => {
     const result = Laned(
       [40, 15, 20, 5],
-      Laned.compose(Laned.filter((n) => later(n !== 20, n))),
+      Laned.compose(ops.filter((n) => later(n !== 20, n))),
       { concurrent: [4, "unordered"] },
     ).toArray();
     expect(await result).toEqual([5, 15, 40]);
@@ -380,11 +375,9 @@ describe("a concurrent block", () => {
   test("its copies share a take, which gives the first items that get to it", async () => {
     const { source, log } = tracked(range(Infinity));
     const { mapper } = slowMapper();
-    const result = Laned(
-      source,
-      Laned.compose(Laned.map(mapper), Laned.take(2)),
-      { concurrent: [3, "unordered"] },
-    ).toArray();
+    const result = Laned(source, Laned.compose(ops.map(mapper), ops.take(2)), {
+      concurrent: [3, "unordered"],
+    }).toArray();
     expect((await result).toSorted()).toEqual([1, 2]);
     // One for each of the three, and at most one that was asked for before
     // `take` had its two. None once it has returned.
@@ -397,7 +390,7 @@ describe("a concurrent block", () => {
   test("with nothing to await runs every item through one copy", async () => {
     const result = Laned(
       ["a", "b", "c"],
-      Laned.compose(Laned.map((text, index) => `${index}:${text}`)),
+      Laned.compose(ops.map((text, index) => `${index}:${text}`)),
       { concurrent: [3, "unordered"] },
     ).toArray();
     expect(await result).toEqual(["0:a", "1:b", "2:c"]);
@@ -407,9 +400,9 @@ describe("a concurrent block", () => {
     const { source, log } = tracked(range(Infinity));
     const result = Laned(
       source,
-      Laned.map((n) => n * 10),
-      Laned.compose(Laned.map(later)),
-      Laned.take(3),
+      ops.map((n) => n * 10),
+      Laned.compose(ops.map(later)),
+      ops.take(3),
       { concurrent: 2 },
     ).toArray();
     expect((await result).toSorted((a, b) => a - b)).toEqual([10, 20, 30]);
@@ -418,12 +411,9 @@ describe("a concurrent block", () => {
 
   test("with take(0) after it, nothing is pulled from the source", async () => {
     const { source, log } = tracked(range(Infinity));
-    const result = Laned(
-      source,
-      Laned.compose(Laned.map(later)),
-      Laned.take(0),
-      { concurrent: 2 },
-    ).toArray();
+    const result = Laned(source, Laned.compose(ops.map(later)), ops.take(0), {
+      concurrent: 2,
+    }).toArray();
     expect(await result).toEqual([]);
     expect(log.reads).toBe(0);
   });
@@ -431,35 +421,35 @@ describe("a concurrent block", () => {
   describe("the pipeline around it throws a RangeError at once", () => {
     test("for a count of 0", () => {
       const createPipeline = () =>
-        Laned([], Laned.compose(Laned.take(1)), { concurrent: 0 });
+        Laned([], Laned.compose(ops.take(1)), { concurrent: 0 });
       expect(createPipeline).toThrow(RangeError);
       expect(createPipeline).toThrow("{ concurrent }");
     });
 
     test("for a count below 0", () => {
       const createPipeline = () =>
-        Laned([], Laned.compose(Laned.take(1)), { concurrent: -1 });
+        Laned([], Laned.compose(ops.take(1)), { concurrent: -1 });
       expect(createPipeline).toThrow(RangeError);
       expect(createPipeline).toThrow("{ concurrent }");
     });
 
     test("for a count that is no whole number", () => {
       const createPipeline = () =>
-        Laned([], Laned.compose(Laned.take(1)), { concurrent: 1.5 });
+        Laned([], Laned.compose(ops.take(1)), { concurrent: 1.5 });
       expect(createPipeline).toThrow(RangeError);
       expect(createPipeline).toThrow("{ concurrent }");
     });
 
     test("for a count above 50", () => {
       const createPipeline = () =>
-        Laned([], Laned.compose(Laned.take(1)), { concurrent: 51 });
+        Laned([], Laned.compose(ops.take(1)), { concurrent: 51 });
       expect(createPipeline).toThrow(RangeError);
       expect(createPipeline).toThrow("{ concurrent }");
     });
 
     test("for a count of NaN", () => {
       const createPipeline = () =>
-        Laned([], Laned.compose(Laned.take(1)), { concurrent: NaN });
+        Laned([], Laned.compose(ops.take(1)), { concurrent: NaN });
       expect(createPipeline).toThrow(RangeError);
       expect(createPipeline).toThrow("{ concurrent }");
     });
@@ -467,7 +457,7 @@ describe("a concurrent block", () => {
 
   test("with a count of 1 keeps the source's order", async () => {
     const { mapper, log } = slowMapper((n) => 10 - n);
-    const result = Laned([1, 2, 3], Laned.compose(Laned.map(mapper)), {
+    const result = Laned([1, 2, 3], Laned.compose(ops.map(mapper)), {
       concurrent: 1,
     }).toArray();
     expect(await result).toEqual([1, 2, 3]);
@@ -479,7 +469,7 @@ describe("the copies of a block share what an operator remembers", () => {
   const source = [1, 2, 3, 4, 5, 6, 7, 8, 9];
   // Later items are often ready before earlier ones.
   const unevenDelayOperator = () =>
-    Laned.map((n: number) => later(n, n % 3 === 1 ? 20 : 4));
+    ops.map((n: number) => later(n, n % 3 === 1 ? 20 : 4));
   const sorted = (items: number[]) => items.toSorted((a, b) => a - b);
 
   test("in a block", async () => {
@@ -487,14 +477,14 @@ describe("the copies of a block share what an operator remembers", () => {
       Laned(source, Laned.compose(unevenDelayOperator(), operator), {
         concurrent: 2,
       }).toArray();
-    expect(await run(Laned.take(2))).toHaveLength(2);
-    expect(sorted(await run(Laned.drop(2)))).toEqual([3, 4, 5, 6, 7, 8, 9]);
-    expect(await run(Laned.dropLast(2))).toHaveLength(7);
-    expect(sorted(await run(Laned.map((_item, index) => index)))).toEqual([
+    expect(await run(ops.take(2))).toHaveLength(2);
+    expect(sorted(await run(ops.drop(2)))).toEqual([3, 4, 5, 6, 7, 8, 9]);
+    expect(await run(ops.dropLast(2))).toHaveLength(7);
+    expect(sorted(await run(ops.map((_item, index) => index)))).toEqual([
       0, 1, 2, 3, 4, 5, 6, 7, 8,
     ]);
     expect(
-      await run(Laned.mapPairwise((a: number, b: number) => [a, b])),
+      await run(ops.mapPairwise((a: number, b: number) => [a, b])),
     ).toHaveLength(8);
   });
 
@@ -507,14 +497,14 @@ describe("the copies of a block share what an operator remembers", () => {
           concurrent: 2,
         },
       ).toArray();
-    expect(await run(Laned.take(2))).toHaveLength(2);
-    expect(sorted(await run(Laned.drop(2)))).toEqual([3, 4, 5, 6, 7, 8, 9]);
-    expect(await run(Laned.dropLast(2))).toHaveLength(7);
-    expect(sorted(await run(Laned.map((_item, index) => index)))).toEqual([
+    expect(await run(ops.take(2))).toHaveLength(2);
+    expect(sorted(await run(ops.drop(2)))).toEqual([3, 4, 5, 6, 7, 8, 9]);
+    expect(await run(ops.dropLast(2))).toHaveLength(7);
+    expect(sorted(await run(ops.map((_item, index) => index)))).toEqual([
       0, 1, 2, 3, 4, 5, 6, 7, 8,
     ]);
     expect(
-      await run(Laned.mapPairwise((a: number, b: number) => [a, b])),
+      await run(ops.mapPairwise((a: number, b: number) => [a, b])),
     ).toHaveLength(8);
   });
 });
@@ -543,8 +533,8 @@ describe("a composed operator among a pipeline's own operators", () => {
       test("in the row for a composed operator with one item at a time", async () => {
         const result = Laned(
           [1, 2, 3, 4, 5, 6, 7, 8, 9],
-          Laned.compose(Laned.map(failAtNine)),
-          Laned.map((n: number, index) => later([n, index])),
+          Laned.compose(ops.map(failAtNine)),
+          ops.map((n: number, index) => later([n, index])),
           { concurrent: [3, "many-per-step"] },
         );
         const given = await givenBeforeItFails(result);
@@ -555,8 +545,8 @@ describe("a composed operator among a pipeline's own operators", () => {
       test("in the row for a composed operator with concurrent 3 in many-per-step", async () => {
         const result = Laned(
           [1, 2, 3, 4, 5, 6, 7, 8, 9],
-          Laned.compose(Laned.map(failAtNine)),
-          Laned.map((n: number, index) => later([n, index])),
+          Laned.compose(ops.map(failAtNine)),
+          ops.map((n: number, index) => later([n, index])),
           { concurrent: [3, "many-per-step"] },
         );
         const given = await givenBeforeItFails(result);
@@ -567,8 +557,8 @@ describe("a composed operator among a pipeline's own operators", () => {
       test("in the row for a composed operator with concurrent 3 in one-per-step", async () => {
         const result = Laned(
           [1, 2, 3, 4, 5, 6, 7, 8, 9],
-          Laned.compose(Laned.map(failAtNine)),
-          Laned.map((n: number, index) => later([n, index])),
+          Laned.compose(ops.map(failAtNine)),
+          ops.map((n: number, index) => later([n, index])),
           { concurrent: [3, "many-per-step"] },
         );
         const given = await givenBeforeItFails(result);
@@ -581,8 +571,8 @@ describe("a composed operator among a pipeline's own operators", () => {
       test("in the row for a composed operator with one item at a time", async () => {
         const result = Laned(
           [1, 2, 3, 4, 5, 6, 7, 8, 9],
-          Laned.compose(Laned.map(failAtNine)),
-          Laned.map((n: number, index) => later([n, index])),
+          Laned.compose(ops.map(failAtNine)),
+          ops.map((n: number, index) => later([n, index])),
           { concurrent: [3, "one-per-step"] },
         );
         const given = await givenBeforeItFails(result);
@@ -593,8 +583,8 @@ describe("a composed operator among a pipeline's own operators", () => {
       test("in the row for a composed operator with concurrent 3 in many-per-step", async () => {
         const result = Laned(
           [1, 2, 3, 4, 5, 6, 7, 8, 9],
-          Laned.compose(Laned.map(failAtNine)),
-          Laned.map((n: number, index) => later([n, index])),
+          Laned.compose(ops.map(failAtNine)),
+          ops.map((n: number, index) => later([n, index])),
           { concurrent: [3, "one-per-step"] },
         );
         const given = await givenBeforeItFails(result);
@@ -605,8 +595,8 @@ describe("a composed operator among a pipeline's own operators", () => {
       test("in the row for a composed operator with concurrent 3 in one-per-step", async () => {
         const result = Laned(
           [1, 2, 3, 4, 5, 6, 7, 8, 9],
-          Laned.compose(Laned.map(failAtNine)),
-          Laned.map((n: number, index) => later([n, index])),
+          Laned.compose(ops.map(failAtNine)),
+          ops.map((n: number, index) => later([n, index])),
           { concurrent: [3, "one-per-step"] },
         );
         const given = await givenBeforeItFails(result);
@@ -619,8 +609,8 @@ describe("a composed operator among a pipeline's own operators", () => {
   test("with one item at a time, an error in one comes after every item before it", async () => {
     const result = Laned(
       [1, 2, 3, 4, 5, 6, 7, 8, 9],
-      Laned.compose(Laned.map(failAtNine)),
-      Laned.map((n: number, index) => later([n, index])),
+      Laned.compose(ops.map(failAtNine)),
+      ops.map((n: number, index) => later([n, index])),
     );
     expect(await givenBeforeItFails(result)).toEqual(eachWithItsIndex); // 9 is read only once 8 was given
   });
@@ -628,8 +618,8 @@ describe("a composed operator among a pipeline's own operators", () => {
   test("an error before it stops the pipeline at once: the item it still has is not given", async () => {
     const result = Laned(
       [1, 2, 3, 4, 5, 6, 7, 8, 9],
-      Laned.map(failAtNine),
-      Laned.compose(Laned.map((n: number) => later(n, 5))), // 8 is still in it when 9 fails before it
+      ops.map(failAtNine),
+      Laned.compose(ops.map((n: number) => later(n, 5))), // 8 is still in it when 9 fails before it
       { concurrent: 2 },
     );
     expect(await givenBeforeItFails(result)).toEqual([1, 2, 3, 4, 5, 6, 7]);
@@ -639,9 +629,9 @@ describe("a composed operator among a pipeline's own operators", () => {
     const { source, log } = tracked(range(Infinity));
     const pipeline = Laned(
       source,
-      Laned.compose(Laned.map((n: number) => n * 2)),
-      Laned.map((n) => n + 1),
-      Laned.compose(Laned.take(2)),
+      Laned.compose(ops.map((n: number) => n * 2)),
+      ops.map((n) => n + 1),
+      Laned.compose(ops.take(2)),
     );
     expect(await pipeline.next()).toEqual({ done: false, value: 3 });
     expect(log.reads).toBe(1);
@@ -657,12 +647,12 @@ describe("a composed operator among a pipeline's own operators", () => {
     const result = Laned(
       source,
       Laned.compose(
-        Laned.map(async (n: number) => {
+        ops.map(async (n: number) => {
           started.push(n);
           return later(n, 5);
         }),
       ),
-      Laned.take(2),
+      ops.take(2),
       { concurrent: 2 },
     );
     expect(await result.toArray()).toHaveLength(2);
@@ -691,9 +681,9 @@ describe("a composed operator among a pipeline's own operators", () => {
     // nothing meanwhile.
     const result = Laned(
       [1, 2, 3],
-      Laned.filter(step("filter", () => true)),
-      Laned.compose(Laned.map(step("fetch", (n) => n * 10))),
-      Laned.map(step("map", (n) => n + 1)),
+      ops.filter(step("filter", () => true)),
+      Laned.compose(ops.map(step("fetch", (n) => n * 10))),
+      ops.map(step("map", (n) => n + 1)),
     );
     expect(await result.toArray()).toEqual([11, 21, 31]);
     expect(most).toEqual({ own: 1, fetch: 1 });
@@ -714,9 +704,9 @@ describe("a composed operator among a pipeline's own operators", () => {
     // The block has the second item while the first still needs a call after
     // it, which the lone runner makes (`runOnePerStep` in
     // `runners/`).
-    const twoForOneOperator = () => Laned.flatMap((n: number) => [n, n * 10]);
-    const flatOperator = () => Laned.flat<number[]>();
-    const slowOperator = () => Laned.map((n: number) => later(n, 2));
+    const twoForOneOperator = () => ops.flatMap((n: number) => [n, n * 10]);
+    const flatOperator = () => ops.flat<number[]>();
+    const slowOperator = () => ops.map((n: number) => later(n, 2));
 
     test("give all their items, with operators after the block", async () => {
       const result = Laned(
@@ -738,7 +728,7 @@ describe("a composed operator among a pipeline's own operators", () => {
     test("give them one at a time to the operators after the block", async () => {
       const order: string[] = [];
       const notedOperator = (name: string) =>
-        Laned.map(async (n: number) => {
+        ops.map(async (n: number) => {
           order.push(`${name} ${n}`);
           return later(n, 2);
         });
@@ -811,13 +801,13 @@ describe("a composed operator among a pipeline's own operators", () => {
     // runner is back, or it would be in the block while the first needs it.
     const order: string[] = [];
     const notedOperator = (name: string) =>
-      Laned.map(async (n: number) => {
+      ops.map(async (n: number) => {
         order.push(`${name} ${n}`);
         return later(n, 2);
       });
     const result = Laned(
       [1],
-      Laned.flatMap((n: number) => [n, n + 1, n + 2]),
+      ops.flatMap((n: number) => [n, n + 1, n + 2]),
       Laned.compose(notedOperator("in the block")),
       notedOperator("after"),
       notedOperator("last"),
@@ -835,9 +825,9 @@ describe("a composed operator among a pipeline's own operators", () => {
   test("with one runner, a block with `batch` gives its last group at the end of the source", async () => {
     // The group before it is out by the time the end is looked for, so the
     // block has only the last one, and the runner takes it.
-    const slowOperator = () => Laned.map((group: number[]) => later(group, 2));
+    const slowOperator = () => ops.map((group: number[]) => later(group, 2));
     const inPairs = () =>
-      Laned.compose(Laned.batch((group: number[]) => group.length < 2));
+      Laned.compose(ops.batch((group: number[]) => group.length < 2));
     expect(
       await Laned(
         [1, 2, 3],
@@ -861,7 +851,7 @@ describe("a composed operator among a pipeline's own operators", () => {
     test("lets the group ahead of it get its calls after the block", async () => {
       const order: string[] = [];
       const notedOperator = (name: string) =>
-        Laned.map(async (groups: number[][]) => {
+        ops.map(async (groups: number[][]) => {
           order.push(`${name} ${JSON.stringify(groups)}`);
           return later(groups, 2);
         });
@@ -870,8 +860,8 @@ describe("a composed operator among a pipeline's own operators", () => {
       // the block has [[5]] to give when it gets the end right after.
       const result = Laned(
         [1, 2, 3, 4, 5],
-        Laned.batch((group: number[]) => group.length < 2),
-        Laned.compose(Laned.batch((group: number[][]) => group.length < 2)),
+        ops.batch((group: number[]) => group.length < 2),
+        Laned.compose(ops.batch((group: number[][]) => group.length < 2)),
         notedOperator("first"),
         notedOperator("second"),
       );
@@ -891,12 +881,12 @@ describe("a composed operator among a pipeline's own operators", () => {
     });
 
     test("lets it through operators that make no call", async () => {
-      const batchOfOne = <T>() => Laned.batch<T>(() => false);
+      const batchOfOne = <T>() => ops.batch<T>(() => false);
       const result = Laned(
         [1, 2, 3],
         Laned.compose(batchOfOne<number>(), batchOfOne<number[]>()),
         batchOfOne<number[][]>(),
-        Laned.batch<number[][][]>(() => true),
+        ops.batch<number[][][]>(() => true),
       );
       expect(await result.toArray()).toEqual([[[[[1]]], [[[2]]], [[[3]]]]]);
     });
@@ -907,10 +897,10 @@ describe("a composed operator among a pipeline's own operators", () => {
       const result = Laned(
         source,
         Laned.compose(
-          Laned.batch((group: number[]) => group.length < 2),
-          Laned.map((group: number[]) => later(group, 5)),
+          ops.batch((group: number[]) => group.length < 2),
+          ops.map((group: number[]) => later(group, 5)),
         ),
-        Laned.map(async (group: number[]) => {
+        ops.map(async (group: number[]) => {
           reads.push(log.reads);
           return later(group, 5);
         }),
@@ -928,7 +918,7 @@ describe("a composed operator among a pipeline's own operators", () => {
   test("the pipeline's own operators before and after it share the pipeline's count", async () => {
     const own = { running: 0, most: 0 };
     const countingOperator = () =>
-      Laned.map(async (n: number) => {
+      ops.map(async (n: number) => {
         own.most = Math.max(own.most, ++own.running);
         await later(undefined, 5);
         own.running--;
@@ -939,7 +929,7 @@ describe("a composed operator among a pipeline's own operators", () => {
       const result = Laned(
         Array.from({ length: 30 }, (_, index) => index),
         countingOperator(),
-        Laned.compose(Laned.map((n) => later(n, 3))),
+        Laned.compose(ops.map((n) => later(n, 3))),
         countingOperator(),
         { concurrent: [5, order] },
       );
@@ -957,7 +947,7 @@ describe("an error in a concurrent one", () => {
     const pipeline = Laned(
       [1, 2],
       Laned.compose(
-        Laned.map(async (n: number) => {
+        ops.map(async (n: number) => {
           await gate;
           if (n === 2) throw error;
           return n;
@@ -974,7 +964,7 @@ describe("an error in a concurrent one", () => {
     const result = Laned(
       source,
       Laned.compose(
-        Laned.map((n) => {
+        ops.map((n) => {
           started.push(n);
           return n === 2 ? Promise.reject(error) : later(n, 20);
         }),
@@ -998,7 +988,7 @@ describe("an error in a concurrent one", () => {
       Laned.compose(
         Laned.compose(
           gathered<number>(),
-          Laned.tap((group) => groups.push(group)),
+          ops.tap((group) => groups.push(group)),
         ),
       ),
       { concurrent: 2 },
@@ -1015,7 +1005,7 @@ describe("an error in a concurrent one", () => {
       const result = Laned(
         [1, 2, 3],
         Laned.compose(
-          Laned.map((n) => later(n, n).then(() => Promise.reject(error))),
+          ops.map((n) => later(n, n).then(() => Promise.reject(error))),
         ),
         { concurrent: [3, "unordered"] },
       ).toArray();
@@ -1032,8 +1022,8 @@ describe("an error in a concurrent one", () => {
     const result = Laned(
       source,
       Laned.compose(
-        Laned.map((n) => later(n)),
-        Laned.map((n) => {
+        ops.map((n) => later(n)),
+        ops.map((n) => {
           if (n === 2) throw error;
           return n;
         }),
@@ -1053,17 +1043,17 @@ describe("an error before a composed operator that takes 2", () => {
     const result = Laned(
       [1, 2, 3, 4, 5, 6],
       Laned.compose(
-        Laned.map((n: number) => {
+        ops.map((n: number) => {
           if (n === 3) throw new Error("failed at 3");
           return n;
         }),
       ),
       Laned.compose(
         Laned.compose(
-          Laned.take<number>(2),
-          Laned.map((n: number) => later(n, 5)),
+          ops.take<number>(2),
+          ops.map((n: number) => later(n, 5)),
         ),
-        Laned.compose(Laned.map((n: number) => n)),
+        Laned.compose(ops.map((n: number) => n)),
       ),
       { concurrent: [2, "one-per-step"] },
     );

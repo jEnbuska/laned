@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Laned } from "@jenbuska/laned";
+import { Laned, ops } from "@jenbuska/laned";
 
 function App() {
   const [count, setCount] = useState(0);
@@ -14,7 +14,7 @@ function App() {
       (function* () {
         for (let i = 1; i <= next; i++) yield i;
       })(),
-      Laned.map((n) => n * 2),
+      ops.map((n) => n * 2),
     ).toArray();
     setItems(newItems);
   };

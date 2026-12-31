@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { Laned } from "../../src/index.ts";
+import { Laned, ops } from "../../src/index.ts";
 
 // Large inputs through a whole pipeline (`pnpm test:perf`).
 
@@ -11,11 +11,11 @@ describe("large datasets", () => {
   test("a million items with nothing to await", async () => {
     const result = await Laned(
       naturals(1_000_000),
-      Laned.map((n) => n * 2),
-      Laned.filter((n) => n % 3 === 0),
-      Laned.flatMap((n) => [n, n]),
-      Laned.batch((acc) => acc.length < 100),
-      Laned.map((group) => group.length),
+      ops.map((n) => n * 2),
+      ops.filter((n) => n % 3 === 0),
+      ops.flatMap((n) => [n, n]),
+      ops.batch((acc) => acc.length < 100),
+      ops.map((group) => group.length),
     ).sumBy((size) => size);
     expect(result).toBe(666_666);
   });
@@ -23,8 +23,8 @@ describe("large datasets", () => {
   test("a hundred thousand items awaited one at a time", async () => {
     const result = await Laned(
       naturals(100_000),
-      Laned.map((n) => Promise.resolve(n)),
-      Laned.filter((n) => n % 2 === 0),
+      ops.map((n) => Promise.resolve(n)),
+      ops.filter((n) => n % 2 === 0),
     ).count();
     expect(result).toBe(50_000);
   });
@@ -32,14 +32,14 @@ describe("large datasets", () => {
   test("fifty thousand items through a concurrent block", async () => {
     const result = await Laned(
       naturals(50_000),
-      Laned.compose(Laned.map((n) => Promise.resolve(n))),
+      Laned.compose(ops.map((n) => Promise.resolve(n))),
       { concurrent: [10, "unordered"] },
     ).sumBy((n) => n);
     expect(result).toBe((50_000 * 50_001) / 2);
   });
 
   test("a deep pipeline of thirty operators", async () => {
-    const increment = () => Laned.map((n: number) => n + 1);
+    const increment = () => ops.map((n: number) => n + 1);
     const pipeline = Laned as unknown as (...args: unknown[]) => {
       toArray(): Promise<number[]>;
     };

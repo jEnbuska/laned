@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { Laned } from "../src/index.ts";
+import { Laned, ops } from "../src/index.ts";
 import { later } from "./utils.ts";
 
 // Who goes on when several can: always the job furthest down the pipeline.
@@ -12,7 +12,7 @@ async function* slowly(items: number[], ms: number, log: string[]) {
     yield item;
   }
 }
-const take = (ms: number) => Laned.map((n: number) => later(n, ms));
+const take = (ms: number) => ops.map((n: number) => later(n, ms));
 
 describe.each(["unordered", "many-per-step"] as const)(
   "the job furthest down goes on first, with order: %j",
@@ -37,7 +37,7 @@ describe.each(["unordered", "many-per-step"] as const)(
       await Laned(
         [1, 2, 3],
         take(40),
-        Laned.tap((item) => log.push(`into the block ${item}`)),
+        ops.tap((item) => log.push(`into the block ${item}`)),
         Laned.compose(take(5)),
         { concurrent: 2 },
       ).forEach((item) => log.push(`out ${item}`));
@@ -58,7 +58,7 @@ describe.each(["unordered", "many-per-step"] as const)(
       await Laned(
         slowly([1, 2, 3], 40, log),
         Laned.compose(take(5)),
-        Laned.tap((item) => log.push(`between ${item}`)),
+        ops.tap((item) => log.push(`between ${item}`)),
         Laned.compose(take(5)),
         { concurrent: 2 },
       ).forEach((item) => log.push(`out ${item}`));
@@ -70,7 +70,7 @@ describe.each(["unordered", "many-per-step"] as const)(
     test("the items in a block go on while the pipeline's reader is busy", async () => {
       const log: string[] = [];
       const step = (name: string) =>
-        Laned.map((n: number) => {
+        ops.map((n: number) => {
           log.push(`${name} ${n}`);
           return later(n, 5);
         });
@@ -117,10 +117,10 @@ describe.each(["unordered", "many-per-step"] as const)(
       const result = await Laned(
         failing,
         Laned.compose(take(1)),
-        Laned.take(1),
+        ops.take(1),
         // Still busy when the read fails.
-        Laned.batch(() => true),
-        Laned.map((group) => later(group, 60)),
+        ops.batch(() => true),
+        ops.map((group) => later(group, 60)),
         { concurrent: [2, "one-per-step"] },
       ).toArray();
       expect(result).toEqual([[1]]);
@@ -162,7 +162,7 @@ describe("of the calls that answer at the same time in one pipeline", () => {
     const log: string[] = [];
     /** Notes its call, and waits at the gate with the item `held`. */
     const step = (name: string, held: number) =>
-      Laned.map(async (n: number) => {
+      ops.map(async (n: number) => {
         log.push(`${name} ${n}`);
         if (n === held) await gate.promise;
         return n;

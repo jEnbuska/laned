@@ -60,7 +60,7 @@ export type ILaned = ILanedSignatures & typeof lanedOperators;
  * - A `Promise` an operator's callback returns is awaited before the next
  *   operator gets it: one item at a time and in order, unless the options
  *   say `concurrent`.
- * - The operators are functions on `Laned`: `Laned.map`, `filter`, `tap`,
+ * - The operators are functions on `Laned`: `ops.map`, `filter`, `tap`,
  *   `take`, `takeWhile`, `drop`, `dropLast`, `flat`, `flatMap`,
  *   `mapPairwise`, `batch` and `compose`.
  *
@@ -78,19 +78,19 @@ export type ILaned = ILanedSignatures & typeof lanedOperators;
  * ```ts
  * await Laned(
  *   [1, 2, 3, 4],
- *   Laned.filter((n) => n % 2 === 0),
- *   Laned.map((n) => n * 10),
+ *   ops.filter((n) => n % 2 === 0),
+ *   ops.map((n) => n * 10),
  * ).toArray();
  * // => [20, 40]
  *
  * // Async callbacks, two at a time, stopped by a signal:
- * await Laned(ids, Laned.map((id) => loadUser(id)), {
+ * await Laned(ids, ops.map((id) => loadUser(id)), {
  *   concurrent: 2,
  *   signal: controller.signal,
  * }).toArray();
  *
  * // It is an async iterator too:
- * for await (const user of Laned(ids, Laned.map(loadUser))) {
+ * for await (const user of Laned(ids, ops.map(loadUser))) {
  *   console.log(user);
  * }
  * ```

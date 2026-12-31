@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { Laned, type ILanedOperator } from "../src/index.ts";
+import { Laned, ops, type ILanedOperator } from "../src/index.ts";
 import { inAnyOrder, later, sources, tracked } from "./utils.ts";
 
 // What each operator gives, over a sync and an async source, and what it
@@ -19,7 +19,7 @@ describe.each(sources)(
     test("map gives what its mapper returns, and passes the index", async () => {
       const result = pipe(
         ["a", "b", "c"],
-        Laned.map((text: string, index: number) => `${index}:${text}`),
+        ops.map((text: string, index: number) => `${index}:${text}`),
       );
       expect(await result.toArray()).toEqual(["0:a", "1:b", "2:c"]);
     });
@@ -27,7 +27,7 @@ describe.each(sources)(
     test("filter gives the items its predicate is truthy for", async () => {
       const result = pipe(
         numbers,
-        Laned.filter((n: number, index: number) => n % 2 === 0 && index > 1),
+        ops.filter((n: number, index: number) => n % 2 === 0 && index > 1),
       );
       expect(await result.toArray()).toEqual([4, 6]);
     });
@@ -36,7 +36,7 @@ describe.each(sources)(
       const seen: [number, number][] = [];
       const result = pipe(
         [5, 6],
-        Laned.tap((n: number, index: number) => seen.push([n, index])),
+        ops.tap((n: number, index: number) => seen.push([n, index])),
       );
       expect(await result.toArray()).toEqual([5, 6]);
       expect(seen).toEqual([
@@ -46,12 +46,12 @@ describe.each(sources)(
     });
 
     test("tap gives the items on when its assertion function passes", async () => {
-      const result = pipe(["a", "b"], Laned.tap(assertIsString));
+      const result = pipe(["a", "b"], ops.tap(assertIsString));
       expect(await result.toArray()).toEqual(["a", "b"]);
     });
 
     test("tap rejects with what its assertion function throws", async () => {
-      const result = pipe(["a", 1, "b"], Laned.tap(assertIsString));
+      const result = pipe(["a", 1, "b"], ops.tap(assertIsString));
       await expect(result.toArray()).rejects.toThrow(
         new TypeError("not a string: 1"),
       );
@@ -64,15 +64,13 @@ describe.each(sources)(
       [9, numbers],
       [Infinity, numbers],
     ])("take(%s)", async (count, expected) => {
-      expect(await pipe(numbers, Laned.take(count)).toArray()).toEqual(
-        expected,
-      );
+      expect(await pipe(numbers, ops.take(count)).toArray()).toEqual(expected);
     });
 
     test("takeWhile gives items until its predicate is falsy for one", async () => {
       const result = pipe(
         [1, 2, 9, 1],
-        Laned.takeWhile((n: number, index: number) => n < 5 && index < 3),
+        ops.takeWhile((n: number, index: number) => n < 5 && index < 3),
       );
       expect(await result.toArray()).toEqual([1, 2]);
     });
@@ -82,9 +80,7 @@ describe.each(sources)(
       [0, numbers],
       [9, []],
     ])("drop(%s)", async (count, expected) => {
-      expect(await pipe(numbers, Laned.drop(count)).toArray()).toEqual(
-        expected,
-      );
+      expect(await pipe(numbers, ops.drop(count)).toArray()).toEqual(expected);
     });
 
     test.each([
@@ -92,7 +88,7 @@ describe.each(sources)(
       [0, numbers],
       [9, []],
     ])("dropLast(%s)", async (count, expected) => {
-      expect(await pipe(numbers, Laned.dropLast(count)).toArray()).toEqual(
+      expect(await pipe(numbers, ops.dropLast(count)).toArray()).toEqual(
         expected,
       );
     });
@@ -106,7 +102,7 @@ describe.each(sources)(
       "flat(%s) flattens the items that are arrays",
       async (depth, expected) => {
         const nested = [[1, 2], [3, [4, [5]]], 6];
-        const result = await pipe(nested, Laned.flat(depth)).toArray();
+        const result = await pipe(nested, ops.flat(depth)).toArray();
         expect(inAnyOrder(result)).toEqual(inAnyOrder(expected));
         if (ordered) expect(result).toEqual(expected); // "unordered" may mix the items of two arrays
       },
@@ -114,7 +110,7 @@ describe.each(sources)(
 
     test("flat gives an iterable that isn't an array as it is", async () => {
       const set = new Set([1]);
-      expect(await pipe([set, "ab"], Laned.flat()).toArray()).toEqual([
+      expect(await pipe([set, "ab"], ops.flat()).toArray()).toEqual([
         set,
         "ab",
       ]);
@@ -123,7 +119,7 @@ describe.each(sources)(
     test("flatMap gives each item of what its mapper returns", async () => {
       const result = pipe(
         [1, 2, 3],
-        Laned.flatMap((n: number, index: number) =>
+        ops.flatMap((n: number, index: number) =>
           Array.from({ length: index }, () => n),
         ),
       );
@@ -133,7 +129,7 @@ describe.each(sources)(
     test("flatMap reads an iterator and a generator its mapper returns", async () => {
       const result = pipe(
         [1, 2],
-        Laned.flatMap((n: number) =>
+        ops.flatMap((n: number) =>
           n === 1
             ? [n, n][Symbol.iterator]()
             : (function* () {
@@ -152,11 +148,11 @@ describe.each(sources)(
         await later(undefined, 1);
         yield n * 10;
       };
-      const direct = Laned([1, 2], Laned.flatMap(twice));
+      const direct = Laned([1, 2], ops.flatMap(twice));
       expect(await direct.toArray()).toEqual([1, 10, 2, 20]);
       const promised = Laned(
         [1, 2],
-        Laned.flatMap(async (n: number) => twice(n)),
+        ops.flatMap(async (n: number) => twice(n)),
       );
       expect(await promised.toArray()).toEqual([1, 10, 2, 20]);
     });
@@ -172,11 +168,11 @@ describe.each(sources)(
               : { done: true, value: undefined },
         };
       };
-      const bare = Laned([1, 2], Laned.flatMap(iterator));
+      const bare = Laned([1, 2], ops.flatMap(iterator));
       expect(await bare.toArray()).toEqual([1, 2, 2, 4]);
       const iterable = Laned(
         [1, 2],
-        Laned.flatMap((n: number) => ({
+        ops.flatMap((n: number) => ({
           [Symbol.asyncIterator]: () => iterator(n),
         })),
       );
@@ -198,9 +194,9 @@ describe.each(sources)(
       const seen: unknown[] = [];
       const result = Laned(
         [1, 2],
-        Laned.flatMap(async (n: number) => promises(n)),
-        Laned.flatMap((n) => [later(later(n)), n * 100]),
-        Laned.tap((n) => seen.push(n)),
+        ops.flatMap(async (n: number) => promises(n)),
+        ops.flatMap((n) => [later(later(n)), n * 100]),
+        ops.tap((n) => seen.push(n)),
       );
       const expected = [1, 100, 2, 200, 2, 200, 4, 400];
       expect(await result.toArray()).toEqual(expected);
@@ -210,21 +206,21 @@ describe.each(sources)(
     test("mapPairwise gives its mapper each item and the one before it", async () => {
       const result = pipe(
         [1, 2, 4, 8],
-        Laned.mapPairwise((previous: number, next: number) => next - previous),
+        ops.mapPairwise((previous: number, next: number) => next - previous),
       );
       expect(await result.toArray()).toEqual([1, 2, 4]);
     });
 
     test("mapPairwise gives nothing for fewer than two items", async () => {
       const add = (previous: number, next: number) => previous + next;
-      expect(await pipe([1], Laned.mapPairwise(add)).toArray()).toEqual([]);
-      expect(await pipe([], Laned.mapPairwise(add)).toArray()).toEqual([]);
+      expect(await pipe([1], ops.mapPairwise(add)).toArray()).toEqual([]);
+      expect(await pipe([], ops.mapPairwise(add)).toArray()).toEqual([]);
     });
 
     test("batch starts a new group when its predicate is falsy", async () => {
       const result = pipe(
         numbers,
-        Laned.batch((acc: number[]) => acc.length < 4),
+        ops.batch((acc: number[]) => acc.length < 4),
       );
       expect(await result.toArray()).toEqual([
         [1, 2, 3, 4],
@@ -236,7 +232,7 @@ describe.each(sources)(
       const calls: unknown[] = [];
       const result = pipe(
         ["a", "b", "c"],
-        Laned.batch((acc: string[], next: string, index: number) => {
+        ops.batch((acc: string[], next: string, index: number) => {
           calls.push([[...acc], next, index]);
           return next !== "c";
         }),
@@ -254,17 +250,17 @@ describe.each(sources)(
       };
       const result = pipe(
         [],
-        Laned.map(never),
-        Laned.filter(never),
-        Laned.tap(never),
-        Laned.flatMap(never),
-        Laned.takeWhile(never),
-        Laned.mapPairwise(never),
-        Laned.batch(never),
-        Laned.flat(),
-        Laned.drop(1),
-        Laned.dropLast(1),
-        Laned.take(1),
+        ops.map(never),
+        ops.filter(never),
+        ops.tap(never),
+        ops.flatMap(never),
+        ops.takeWhile(never),
+        ops.mapPairwise(never),
+        ops.batch(never),
+        ops.flat(),
+        ops.drop(1),
+        ops.dropLast(1),
+        ops.take(1),
       );
       expect(await result.toArray()).toEqual([]);
     });
@@ -272,12 +268,12 @@ describe.each(sources)(
     test("operators run one after another, each over what the one before gives", async () => {
       const result = pipe(
         numbers,
-        Laned.drop(1),
-        Laned.flatMap((n: number) => [n, n * 10]),
-        Laned.filter((n: number) => n % 20 !== 0),
-        Laned.batch((acc: number[]) => acc.length < 3),
-        Laned.map((group: number[]) => group.join("+")),
-        Laned.take(2),
+        ops.drop(1),
+        ops.flatMap((n: number) => [n, n * 10]),
+        ops.filter((n: number) => n % 20 !== 0),
+        ops.batch((acc: number[]) => acc.length < 3),
+        ops.map((group: number[]) => group.join("+")),
+        ops.take(2),
       );
       expect(await result.toArray()).toEqual(["2+3+30", "4+5+50"]);
     });
@@ -290,7 +286,7 @@ describe("batch", () => {
     const fail = () => {
       throw error;
     };
-    const result = Laned([1, 2], Laned.batch(fail)).toArray();
+    const result = Laned([1, 2], ops.batch(fail)).toArray();
     await expect(result).rejects.toBe(error);
   });
 
@@ -298,11 +294,11 @@ describe("batch", () => {
     const groups: number[][] = [];
     const result = Laned(
       [1, 2, 3],
-      Laned.batch((_group: number[], next: number) => {
+      ops.batch((_group: number[], next: number) => {
         if (next === 3) throw new Error("predicate");
         return true;
       }),
-      Laned.tap((group) => groups.push(group)),
+      ops.tap((group) => groups.push(group)),
     ).toArray();
     await expect(result).rejects.toThrow("predicate");
     expect(groups).toEqual([]);
@@ -313,17 +309,17 @@ describe("a Promise an operator's callback gives is awaited", () => {
   test("map, mapPairwise and flatMap: each item they give", async () => {
     const mapped = Laned(
       [1, 2],
-      Laned.map((n) => later(n * 2)),
+      ops.map((n) => later(n * 2)),
     );
     expect(await mapped.toArray()).toEqual([2, 4]);
     const pairs = Laned(
       [1, 2, 4],
-      Laned.mapPairwise(async (a, b) => b - a),
+      ops.mapPairwise(async (a, b) => b - a),
     );
     expect(await pairs.toArray()).toEqual([1, 2]);
     const flat = Laned(
       [1, 2],
-      Laned.flatMap((n) => [later(n), later(n * 10)]),
+      ops.flatMap((n) => [later(n), later(n * 10)]),
     );
     expect(await flat.toArray()).toEqual([1, 10, 2, 20]);
   });
@@ -331,20 +327,20 @@ describe("a Promise an operator's callback gives is awaited", () => {
   test("flatMap: a Promise of what its mapper gives", async () => {
     const flat = Laned(
       [1, 2],
-      Laned.flatMap(async (n) => [n, n * 10]),
+      ops.flatMap(async (n) => [n, n * 10]),
     );
     expect(await flat.toArray()).toEqual([1, 10, 2, 20]);
   });
 
   test("flat: an item of an array that is a Promise", async () => {
-    const flat = Laned([[later(1), 2], [later(3)]], Laned.flat());
+    const flat = Laned([[later(1), 2], [later(3)]], ops.flat());
     expect(await flat.toArray()).toEqual([1, 2, 3]);
   });
 
   test("filter: its predicate's answer", async () => {
     const even = Laned(
       [1, 2, 3, 4],
-      Laned.filter((n) => later(n % 2 === 0)),
+      ops.filter((n) => later(n % 2 === 0)),
     );
     expect(await even.toArray()).toEqual([2, 4]);
   });
@@ -352,12 +348,12 @@ describe("a Promise an operator's callback gives is awaited", () => {
   test("takeWhile and batch await their predicate", async () => {
     const small = Laned(
       [1, 2, 3],
-      Laned.takeWhile((n) => later(n < 2)),
+      ops.takeWhile((n) => later(n < 2)),
     );
     expect(await small.toArray()).toEqual([1]);
     const groups = Laned(
       [1, 2, 3],
-      Laned.batch((group) => later(group.length < 2)),
+      ops.batch((group) => later(group.length < 2)),
     );
     expect(await groups.toArray()).toEqual([[1, 2], [3]]);
   });
@@ -379,9 +375,9 @@ describe("a Promise an operator's callback gives is awaited", () => {
       const taking = counted();
       const result = Laned(
         [1, 2, 3, 4, 5, 6, 7, 8],
-        Laned.map((n) => later(n, 8 - n)),
-        Laned.batch((group) => grouping.asked(group.length < 2)),
-        Laned.takeWhile((group) => taking.asked(group.length === 2)),
+        ops.map((n) => later(n, 8 - n)),
+        ops.batch((group) => grouping.asked(group.length < 2)),
+        ops.takeWhile((group) => taking.asked(group.length === 2)),
         { concurrent: [3, order] },
       );
       expect(await result.toArray()).toHaveLength(4);
@@ -394,11 +390,11 @@ describe("a Promise an operator's callback gives is awaited", () => {
     const order: string[] = [];
     const result = Laned(
       [1, 2],
-      Laned.tap(async (n) => {
+      ops.tap(async (n) => {
         await later(undefined, 5);
         order.push(`tapped ${n}`);
       }),
-      Laned.tap((n) => order.push(`given ${n}`)),
+      ops.tap((n) => order.push(`given ${n}`)),
     );
     expect(await result.toArray()).toEqual([1, 2]);
     expect(order).toEqual(["tapped 1", "given 1", "tapped 2", "given 2"]);
@@ -410,17 +406,17 @@ describe("a Promise an operator's callback gives is awaited", () => {
       // oxlint-disable-next-line unicorn/no-thenable
       return { then: promise.then.bind(promise) } as PromiseLike<number>;
     };
-    const result = Laned([1, 2], Laned.map(thenable));
+    const result = Laned([1, 2], ops.map(thenable));
     expect(await result.toArray()).toEqual([2, 4]);
   });
 });
 
 describe("an operator's arguments", () => {
   test.each([
-    ["take", () => Laned.take(-1)],
-    ["take", () => Laned.take(NaN)],
-    ["drop", () => Laned.drop(-1)],
-    ["dropLast", () => Laned.dropLast(-1)],
+    ["take", () => ops.take(-1)],
+    ["take", () => ops.take(NaN)],
+    ["drop", () => ops.drop(-1)],
+    ["dropLast", () => ops.dropLast(-1)],
   ])(
     "%s throws a RangeError at once for a count it can't use",
     (name, create) => {
@@ -430,14 +426,14 @@ describe("an operator's arguments", () => {
   );
 
   test.each([
-    ["map", Laned.map],
-    ["filter", Laned.filter],
-    ["tap", Laned.tap],
-    ["takeWhile", Laned.takeWhile],
-    ["flatMap", Laned.flatMap],
-    ["mapPairwise", Laned.mapPairwise],
-    ["batch", Laned.batch],
-    ["compose", (operator: any) => Laned.compose(operator, Laned.take(1))],
+    ["map", ops.map],
+    ["filter", ops.filter],
+    ["tap", ops.tap],
+    ["takeWhile", ops.takeWhile],
+    ["flatMap", ops.flatMap],
+    ["mapPairwise", ops.mapPairwise],
+    ["batch", ops.batch],
+    ["compose", (operator: any) => Laned.compose(operator, ops.take(1))],
   ] as [string, (callback: any) => any][])(
     "%s throws a TypeError at once for a callback that isn't a function",
     (name, create) => {
@@ -477,7 +473,7 @@ describe("an operator's arguments", () => {
     process.on("uncaughtException", onError);
     process.on("unhandledRejection", onError);
     try {
-      const block = Laned.compose(Laned.map((n: number) => n));
+      const block = Laned.compose(ops.map((n: number) => n));
       await expect(
         Laned([1], block, refusing, { concurrent: 2 }).toArray(),
       ).rejects.toThrow(RangeError);
@@ -492,12 +488,12 @@ describe("an operator's arguments", () => {
   test("flatMap rejects with a TypeError for a mapper that returns a string or a plain value", async () => {
     const text = Laned(
       [1],
-      Laned.flatMap(() => "ab" as unknown as string[]),
+      ops.flatMap(() => "ab" as unknown as string[]),
     );
     await expect(text.toArray()).rejects.toThrow(TypeError);
     const plain = Laned(
       [1],
-      Laned.flatMap((n) => n as unknown as number[]),
+      ops.flatMap((n) => n as unknown as number[]),
     );
     await expect(plain.toArray()).rejects.toThrow("flatMap(mapper)");
   });
@@ -524,8 +520,8 @@ describe("written out: flatMap and an inner iterator whose closing fails", () =>
   test("Laned should throw it too", async () => {
     const firstLetter = Laned(
       [1],
-      Laned.flatMap(letters),
-      Laned.take(1), // "a" is enough, so letters() is closed
+      ops.flatMap(letters),
+      ops.take(1), // "a" is enough, so letters() is closed
     ).toArray();
     await expect(firstLetter).rejects.toBe(closeFailed); // today it resolves with ["a"]: the error is dropped
   });
@@ -583,8 +579,8 @@ describe.each([
     const closed: number[] = [];
     const result = Laned(
       source,
-      Laned.flatMap(pair(closed)),
-      Laned.take(1),
+      ops.flatMap(pair(closed)),
+      ops.take(1),
       options,
     ).toArray();
     await expect(result).rejects.toBe(closeFailed);
@@ -592,14 +588,14 @@ describe.each([
   });
 
   test("find: the error of closing flatMap's inner iterator is thrown", async () => {
-    const result = Laned(source, Laned.flatMap(pair()), options).find(
+    const result = Laned(source, ops.flatMap(pair()), options).find(
       (n) => n === 11,
     );
     await expect(result).rejects.toBe(closeFailed);
   });
 
   test("return(): it is thrown once, and a second return() answers done", async () => {
-    const pipeline = Laned(source, Laned.flatMap(pair()), options);
+    const pipeline = Laned(source, ops.flatMap(pair()), options);
     await pipeline.next();
     await expect(pipeline.return()).rejects.toBe(closeFailed);
     expect(await pipeline.return()).toEqual({ done: true, value: undefined });
@@ -607,7 +603,7 @@ describe.each([
 
   test("a loop that breaks: the loop throws it", async () => {
     const reading = (async () => {
-      for await (const _ of Laned(source, Laned.flatMap(pair()), options)) {
+      for await (const _ of Laned(source, ops.flatMap(pair()), options)) {
         break;
       }
     })();
@@ -617,7 +613,7 @@ describe.each([
   test("an async inner iterator whose return() rejects later is waited for", async () => {
     const result = Laned(
       source,
-      Laned.flatMap((n): AsyncIterableIterator<number, undefined> => ({
+      ops.flatMap((n): AsyncIterableIterator<number, undefined> => ({
         next: async () => ({ done: false as const, value: n }),
         return: async () => {
           await later(undefined, 5);
@@ -627,7 +623,7 @@ describe.each([
           return this;
         },
       })),
-      Laned.take(1),
+      ops.take(1),
       options,
     ).toArray();
     await expect(result).rejects.toBe(closeFailed);
@@ -637,7 +633,7 @@ describe.each([
     const result = Laned(
       source,
       failsToClose(() => 0),
-      Laned.take(1),
+      ops.take(1),
       options,
     ).toArray();
     await expect(result).rejects.toBe(closeFailed);
@@ -656,8 +652,8 @@ describe.each([
     const callbackFailed = new Error("callback failed");
     const result = Laned(
       source,
-      Laned.flatMap(pair()),
-      Laned.map((n) => {
+      ops.flatMap(pair()),
+      ops.map((n) => {
         if (n === 21) throw callbackFailed;
         return n;
       }),
@@ -669,7 +665,7 @@ describe.each([
   test("an abort's reason is the caller's, not the error of closing after it", async () => {
     const controller = new AbortController();
     const reading = (async () => {
-      for await (const _ of Laned(source, Laned.flatMap(pair()), {
+      for await (const _ of Laned(source, ops.flatMap(pair()), {
         signal: controller.signal,
         ...options,
       })) {
@@ -683,7 +679,7 @@ describe.each([
     const closed: number[] = [];
     const result = await Laned(
       [1, 2],
-      Laned.flatMap(pair(closed)),
+      ops.flatMap(pair(closed)),
       options,
     ).toArray();
     expect(result.toSorted((a, b) => a - b)).toEqual([11, 12, 21, 22]);
@@ -735,9 +731,9 @@ describe.each([
       const ours = tracked();
       await Laned(
         ours.numbers,
-        Laned.flatMap(ours.inner("first inner")),
-        Laned.flatMap(ours.inner("second inner")),
-        Laned.take(1),
+        ops.flatMap(ours.inner("first inner")),
+        ops.flatMap(ours.inner("second inner")),
+        ops.take(1),
         options,
       ).toArray();
       expect(withoutRepeats(ours.order)).toEqual(native.order);
@@ -763,9 +759,9 @@ describe.each([
         const ours = tracked(failing);
         const result = Laned(
           ours.numbers,
-          Laned.flatMap(ours.inner("first inner")),
-          Laned.flatMap(ours.inner("second inner")),
-          Laned.take(1),
+          ops.flatMap(ours.inner("first inner")),
+          ops.flatMap(ours.inner("second inner")),
+          ops.take(1),
           options,
         ).toArray();
         await expect(result).rejects.toThrow(message);
@@ -800,8 +796,8 @@ describe.each([
       });
       await Laned(
         numbers,
-        Laned.flatMap(slowToClose),
-        Laned.take(1),
+        ops.flatMap(slowToClose),
+        ops.take(1),
         options,
       ).toArray();
       expect(order.at(-1)).toBe("source");
@@ -844,8 +840,8 @@ describe("written out: flatMap reads its inner iterator only as far as needed", 
     const log = { reads: 0, closes: 0 };
     const result = await Laned(
       [1],
-      Laned.flatMap(letters(log)),
-      Laned.take(2),
+      ops.flatMap(letters(log)),
+      ops.take(2),
     ).toArray();
     expect(result).toEqual(["a", "b"]);
     expect(log).toEqual({ reads: 2, closes: 1 }); // today: 3 reads, which finds the end, so it is never closed

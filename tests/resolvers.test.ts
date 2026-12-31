@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { Laned } from "../src/index.ts";
+import { Laned, ops } from "../src/index.ts";
 import { range, sources, tracked, trackedAsync } from "./utils.ts";
 
 // What each resolver gives a Promise of, over a sync and an async source.
@@ -179,7 +179,7 @@ describe.each(sources)(
       const tapped: number[] = [];
       const consumed = pipe(
         numbers,
-        Laned.tap((n: number) => tapped.push(n)),
+        ops.tap((n: number) => tapped.push(n)),
       ).consume();
       expect(await consumed).toBeUndefined();
       expect(tapped).toEqual(numbers);

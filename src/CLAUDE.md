@@ -9,7 +9,7 @@ Rules for `src/`, on top of the root [CLAUDE.md](../CLAUDE.md).
 
 ## How a pipeline runs
 
-Take `Laned([1, 2, 3], Laned.map(double), Laned.take(2), { concurrent: 2 }).toArray()`:
+Take `Laned([1, 2, 3], ops.map(double), ops.take(2), { concurrent: 2 }).toArray()`:
 
 1. **At the call** (`pipeline/createPipeline.ts`): the source is checked, the arguments are split into operators and options (`splitLanedArgs`, which also writes out every `compose`), each operator's function is called and its generators are made, none of them started (`createGeneratorLanes`: `map` gets 2 copies, and `take` says `maxConcurrent: 1` and gets 1), and the source is opened. What is wrong with an argument throws here. Nothing is read.
 2. **At the first read** (`pipeline/createPipelineGenerator.ts`, an async generator): every generator gets a `PipelineJob` in the matrix `jobs[step][copy]`, the last operator first and the source last: `[[take], [map, map], [source]]`. Each is started up to its first `yield`, and the source's first item is read.

@@ -86,8 +86,8 @@ export interface ILanedCompose {
    * @example
    * ```ts
    * const shortWords = Laned.compose(
-   *   Laned.map((word: string) => word.trim()),
-   *   Laned.filter((word) => word.length < 5),
+   *   ops.map((word: string) => word.trim()),
+   *   ops.filter((word) => word.length < 5),
    * );
    *
    * await Laned([" tea ", " coffee "], shortWords).toArray();

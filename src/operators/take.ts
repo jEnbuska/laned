@@ -17,7 +17,7 @@ import type { ICreateOperator } from "../protocol.ts";
  *   for (let n = 1; ; n++) yield n;
  * }
  *
- * await Laned(naturals(), Laned.take(3)).toArray();
+ * await Laned(naturals(), ops.take(3)).toArray();
  * // => [1, 2, 3]
  * ```
  */

@@ -1,7 +1,7 @@
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { expect, test } from "vitest";
-import { Laned } from "../../src/index.ts";
+import { Laned, ops } from "../../src/index.ts";
 
 // What a long pipeline keeps in memory (`pnpm test:perf`).
 
@@ -21,7 +21,7 @@ test("the items that pass a call that hasn't answered leave nothing in memory", 
   const slow = Promise.withResolvers<number>();
   const pipeline = Laned(
     naturals(),
-    Laned.map((n) => (n === 1 ? slow.promise : n)), // the first item's call hasn't answered, and the others pass it
+    ops.map((n) => (n === 1 ? slow.promise : n)), // the first item's call hasn't answered, and the others pass it
     { concurrent: [3, "unordered"] },
   );
   const read = async (count: number) => {

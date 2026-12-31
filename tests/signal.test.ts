@@ -1,7 +1,7 @@
 import { getEventListeners } from "node:events";
 import { setInterval } from "node:timers/promises";
 import { describe, expect, test, vi } from "vitest";
-import { Laned, type ICreateOperator } from "../src/index.ts";
+import { Laned, ops, type ICreateOperator } from "../src/index.ts";
 import { later, noting, range, tracked, trackedAsync } from "./utils.ts";
 
 // The `signal` option: Laned(source, …operators, { signal }).
@@ -16,7 +16,7 @@ describe("a sync source", () => {
     const seen: number[] = [];
     const pipeline = Laned(
       source,
-      Laned.tap((n) => {
+      ops.tap((n) => {
         seen.push(n);
         if (n === 2) controller.abort();
       }),
@@ -72,8 +72,8 @@ describe("async work", () => {
     const settled: number[] = [];
     const result = Laned(
       source,
-      Laned.map((n) => later(n, n === 2 ? 60 : 1)),
-      Laned.tap((n) => settled.push(n)),
+      ops.map((n) => later(n, n === 2 ? 60 : 1)),
+      ops.tap((n) => settled.push(n)),
       { signal: controller.signal },
     ).toArray();
     setTimeout(() => controller.abort(), 20);
@@ -91,8 +91,8 @@ describe("async work", () => {
     const seen: number[] = [];
     const result = Laned(
       [[1, 2, 3]],
-      Laned.flat(),
-      Laned.tap((n) => {
+      ops.flat(),
+      ops.tap((n) => {
         seen.push(n);
         if (n === 2) controller.abort("enough");
       }),
@@ -104,7 +104,7 @@ describe("async work", () => {
 
   test("return() waits for the read that is running, then closes the source", async () => {
     const { source, log } = trackedAsync(range(Infinity));
-    const pipeline = Laned(source, Laned.drop(0));
+    const pipeline = Laned(source, ops.drop(0));
     const reading = pipeline.next();
     const closing = pipeline.return();
     expect(await reading).toEqual({ done: false, value: 1 });
@@ -117,7 +117,7 @@ describe("async work", () => {
     const { source, log } = trackedAsync(range(Infinity));
     const result = Laned(
       source,
-      Laned.tap((n) => {
+      ops.tap((n) => {
         if (n === 3) controller.abort("enough");
       }),
       { signal: controller.signal },
@@ -144,7 +144,7 @@ describe("async work", () => {
     test("an abort interrupts a callback that never settles", async () => {
       const controller = new AbortController();
       setTimeout(() => controller.abort("enough"), 5);
-      const pipeline = Laned([1], Laned.map(neverSettles), {
+      const pipeline = Laned([1], ops.map(neverSettles), {
         signal: controller.signal,
       });
       await expect(pipeline.toArray()).rejects.toBe("enough");
@@ -153,14 +153,10 @@ describe("async work", () => {
     test("an abort interrupts a block that never settles, with concurrent 2 in unordered", async () => {
       const controller = new AbortController();
       setTimeout(() => controller.abort("enough"), 5);
-      const pipeline = Laned(
-        [1, 2, 3],
-        Laned.compose(Laned.map(neverSettles)),
-        {
-          signal: controller.signal,
-          concurrent: [2, "unordered"],
-        },
-      );
+      const pipeline = Laned([1, 2, 3], Laned.compose(ops.map(neverSettles)), {
+        signal: controller.signal,
+        concurrent: [2, "unordered"],
+      });
       await expect(pipeline.toArray()).rejects.toBe("enough");
     });
 
@@ -178,7 +174,7 @@ describe("async work", () => {
       setTimeout(() => controller.abort("enough"), 5);
       const pipeline = Laned(
         asyncSource(async () => ({ done: false, value: 1 }), neverSettles),
-        Laned.take(1),
+        ops.take(1),
         { signal: controller.signal },
       );
       await expect(pipeline.toArray()).rejects.toBe("enough");
@@ -189,7 +185,7 @@ describe("async work", () => {
     const controller = new AbortController();
     const result = Laned(
       [1],
-      Laned.map(() => {
+      ops.map(() => {
         controller.abort("enough");
         return neverSettles();
       }),
@@ -224,7 +220,7 @@ describe("async work", () => {
     try {
       const rejectsLate = () =>
         later(undefined, 15).then(() => Promise.reject("late"));
-      const lateRejectingOperator = Laned.map(rejectsLate);
+      const lateRejectingOperator = ops.map(rejectsLate);
       await expect(
         Laned([1], lateRejectingOperator, soonAbortingOptions()).toArray(),
       ).rejects.toBe("enough");
@@ -251,7 +247,7 @@ describe("async work", () => {
     try {
       const controller = new AbortController();
       // Its generator is dropped by the abort before the line has its answer.
-      const abortThenRejectOperator = Laned.map((n: number) => {
+      const abortThenRejectOperator = ops.map((n: number) => {
         if (n === 3) controller.abort("enough");
         return later(undefined, 5).then(() => Promise.reject(`late ${n}`));
       });
@@ -272,7 +268,7 @@ describe("async work", () => {
     const { signal } = new AbortController();
     const addListenerSpy = vi.spyOn(signal, "addEventListener");
     const listenerCount = () => getEventListeners(signal, "abort").length;
-    const asyncDoubleOperator = Laned.map((n: number) => later(n * 2));
+    const asyncDoubleOperator = ops.map((n: number) => later(n * 2));
     const createPipeline = () =>
       Laned([1, 2, 3], asyncDoubleOperator, { signal });
 
@@ -293,14 +289,14 @@ describe("async work", () => {
     const throwsFailed = () => {
       throw new Error("failed");
     };
-    const failedPipeline = Laned([1], Laned.map(throwsFailed), { signal });
+    const failedPipeline = Laned([1], ops.map(throwsFailed), { signal });
     await expect(failedPipeline.toArray()).rejects.toThrow("failed");
     expect(listenerCount()).toBe(0);
 
     // One that is refused at the start never adds it.
     const notASource = 1 as unknown as number[];
     expect(() => Laned(notASource, { signal })).toThrow(TypeError);
-    expect(() => Laned([1], Laned.take(-1), { signal })).toThrow(RangeError);
+    expect(() => Laned([1], ops.take(-1), { signal })).toThrow(RangeError);
     expect(listenerCount()).toBe(0);
   });
 
@@ -308,7 +304,7 @@ describe("async work", () => {
     /** Gives each item on after the same wait, and aborts in item 2's callback. */
     const abortAtItem2Operator = (controller: AbortController) => {
       const gate = later(undefined, 5);
-      return Laned.map(async (n: number) => {
+      return ops.map(async (n: number) => {
         await gate; // both callbacks go on together: item 1 is ready when item 2's callback aborts
         if (n === 2) controller.abort("enough");
         return n;
@@ -382,7 +378,7 @@ describe("async work", () => {
     const controller = new AbortController();
     const pipeline = Laned(
       oneToThreeSource(),
-      Laned.map((n) => n * 2),
+      ops.map((n) => n * 2),
       { signal: controller.signal },
     );
 
@@ -396,7 +392,7 @@ describe("async work", () => {
   });
 
   describe("an abort between two reads", () => {
-    const doubleOperator = Laned.map((n: number) => n * 2);
+    const doubleOperator = ops.map((n: number) => n * 2);
     /** A sync source without end that counts how many times it is closed. */
     const closeCountingSource = () => {
       const log = { reads: 0, closes: 0 };
@@ -663,11 +659,10 @@ describe("async work", () => {
   test("stops a concurrent block", async () => {
     const controller = new AbortController();
     const { source, log } = tracked(range(Infinity));
-    const result = Laned(
-      source,
-      Laned.compose(Laned.map((n) => later(n, 10))),
-      { signal: controller.signal, concurrent: [2, "unordered"] },
-    ).consume();
+    const result = Laned(source, Laned.compose(ops.map((n) => later(n, 10))), {
+      signal: controller.signal,
+      concurrent: [2, "unordered"],
+    }).consume();
     setTimeout(() => controller.abort(), 35);
     const error = await result.catch((reason: unknown) => reason);
     expect(error).toBe(controller.signal.reason);
@@ -683,7 +678,7 @@ describe("async work", () => {
       const calls: string[] = [];
       const settled: number[] = [];
       const slowStepOperator = (name: string) =>
-        Laned.map(async (n: number) => {
+        ops.map(async (n: number) => {
           calls.push(`${name} ${n}`);
           await later(undefined, n * 20);
           settled.push(n);
@@ -900,7 +895,7 @@ describe("an abort tells every generator to return, and waits for none of them",
       const pipeline = Laned(
         source,
         noting<number>("stuck", returned, neverCloses),
-        Laned.take(1),
+        ops.take(1),
         { signal: controller.signal },
       );
       expect(await pipeline.next()).toEqual({ done: false, value: 1 });
@@ -921,7 +916,7 @@ describe("an abort tells every generator to return, and waits for none of them",
       const pipeline = Laned(
         source,
         noting<number>("stuck", returned, neverCloses),
-        Laned.take(1),
+        ops.take(1),
         { signal: controller.signal, concurrent: [3, "one-per-step"] },
       );
       expect(await pipeline.next()).toEqual({ done: false, value: 1 });
@@ -942,7 +937,7 @@ describe("an abort tells every generator to return, and waits for none of them",
       const pipeline = Laned(
         source,
         noting<number>("stuck", returned, neverCloses),
-        Laned.take(1),
+        ops.take(1),
         { signal: controller.signal, concurrent: 3 },
       );
       expect(await pipeline.next()).toEqual({ done: false, value: 1 });
@@ -963,7 +958,7 @@ describe("an abort tells every generator to return, and waits for none of them",
       const pipeline = Laned(
         source,
         noting<number>("stuck", returned, neverCloses),
-        Laned.take(1),
+        ops.take(1),
         { signal: controller.signal, concurrent: [3, "unordered"] },
       );
       expect(await pipeline.next()).toEqual({ done: false, value: 1 });
@@ -983,7 +978,7 @@ describe("the option", () => {
   test("no signal, or undefined, gives a pipeline nothing aborts", async () => {
     expect(await Laned([1], {}).toArray()).toEqual([1]);
     expect(await Laned([1], { signal: undefined }).toArray()).toEqual([1]);
-    expect(await Laned([1], Laned.take(1), undefined).toArray()).toEqual([1]);
+    expect(await Laned([1], ops.take(1), undefined).toArray()).toEqual([1]);
   });
 
   test("a signal that isn't an AbortSignal throws a TypeError when Laned is called", () => {
