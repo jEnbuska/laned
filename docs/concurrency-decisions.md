@@ -1684,7 +1684,7 @@ Measured, in "many-per-step". The most calls at once were 4 loads and 2 saves th
 
 ### 49. `as…` checks a value and gives it back, and `to…` makes something else of it
 
-Decided 2026-12-31, in this repository ([#22](https://github.com/jEnbuska/laned/issues/22) and [#28](https://github.com/jEnbuska/laned/issues/28)). The maintainer, on naming `toStatefulCallback`: "we use as when we assert something and return it but to prefix is different it can transform the passed value". And to "Should asCount and asCountAndOrder be renamed to… as well, in a ticket of their own?": "Ticket it". The two new names are the session's, the ticket's writer's. The decisions above keep the names of their day:
+Decided 2026-12-31, in this repository ([#22](https://github.com/jEnbuska/laned/issues/22) and [#28](https://github.com/jEnbuska/laned/issues/28)). The maintainer, on naming `toStatefulCallback`: "we use as when we assert something and return it but to prefix is different it can transform the passed value". And to "Should asCount and asCountAndOrder be renamed to… as well, in a ticket of their own?": "Ticket it". The two new names came from the session that wrote the ticket. Asked whether `asCount` goes back to `toCount`, the name decision 27 took from it, the maintainer confirmed that one: "if asCount does not return the same value as what was passed then it should be toCount". The decisions above keep the names of their day:
 
 | Before            | Now               | In                    |
 | ----------------- | ----------------- | --------------------- |
@@ -1702,7 +1702,7 @@ asConcurrentCount(3, "{ concurrent }: the count"); // 3, or a RangeError: never 
 
 - **`asConcurrentCount`, `asWriteResult` and `asLanedResult` keep their names**: each gives back the value it was given, or throws. `assertIsConcurrentCount` and the other `assertIs…` functions give nothing back.
 - **A rename only**: what the two functions do, what they throw and their messages are as before, and no test changed. Nothing runs differently, so there is no timeline.
-- **What it contradicts:** decision 27, where the maintainer renamed the same function the other way ("toCount is badly named asCount would be better") and where `asCount` "checks a number and gives it back": for `"2"`, `1.5` and `-0.5` it gives back another number. And decision 46's "`asCount(method, count)` of `operators/utils.ts` keeps its name".
+- **What it contradicts:** decision 27, where the maintainer renamed the same function the other way ("toCount is badly named asCount would be better"), which the words above take back, and where `asCount` "checks a number and gives it back": for `"2"`, `1.5` and `-0.5` it gives back another number. And decision 46's "`asCount(method, count)` of `operators/utils.ts` keeps its name".
 
 ## Open
 
