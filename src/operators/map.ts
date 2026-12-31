@@ -1,5 +1,5 @@
 import {
-  getCallbackArgs,
+  asStatefulCallback,
   type IStatefulCallback,
   type LanedCallback,
 } from "./statefulCallback.ts";
@@ -39,7 +39,7 @@ export function map<TIn, TOut>(
 export function map<TIn, TOut>(
   mapper: LanedCallback<(next: TIn, index: number) => TOut>,
 ): ICreateOperator<TIn, Awaited<TOut>> {
-  const { init, maxConcurrent } = getCallbackArgs("map", "mapper", mapper);
+  const { init, maxConcurrent } = asStatefulCallback("map", "mapper", mapper);
   return function initMap() {
     const callback = init();
     let index = 0;

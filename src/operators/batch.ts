@@ -1,5 +1,5 @@
 import {
-  getCallbackArgs,
+  asStatefulCallback,
   type IStatefulCallback,
   type LanedCallback,
 } from "./statefulCallback.ts";
@@ -54,7 +54,7 @@ export function batch<T>(
     (acc: [T, ...T[]], next: T, index: number) => boolean | Promise<boolean>
   >,
 ): ICreateOperator<T, [T, ...T[]]> {
-  const { init } = getCallbackArgs("batch", "predicate", predicate); // its maxConcurrent changes nothing: batch has one copy anyway
+  const { init } = asStatefulCallback("batch", "predicate", predicate); // its maxConcurrent changes nothing: batch has one copy anyway
   return function initBatch() {
     const callback = init();
     return {

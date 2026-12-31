@@ -6,8 +6,7 @@
 // the plain callback's first, a helper written inline, as in
 // `map(scan((sum, n) => sum + n, 0))`, gets no types from the source.
 import { assertIsCallback } from "./utils.ts";
-import { asConcurrentCount } from "../pipeline/options.ts";
-import { describe } from "../utils/error.ts";
+import { assertIsConcurrentCount } from "../pipeline/options.ts";
 
 /**
  * A callback with state, for an operator that takes a callback: `map`,
@@ -64,36 +63,38 @@ export type LanedCallback<Cb extends (...args: any[]) => any> =
   | Cb
   | IStatefulCallback<Cb>;
 
-export function getCallbackArgs<Cb extends (...args: any[]) => any>(
+/**
+ * Reads an operator's callback, a function or a definition, as a definition.
+ * A function is one whose `init` returns it. Called in the operator's outer
+ * function, so what is wrong throws where it is written: a `TypeError`
+ * unless it is a function or has an `init` function, and a `RangeError` for
+ * a `maxConcurrent` that is no integer from 1 to 50.
+ */
+export function asStatefulCallback<Cb extends (...args: any[]) => any>(
   method: string,
   name: string,
-  arg: LanedCallback<Cb>,
+  callback: LanedCallback<Cb>,
 ): IStatefulCallback<Cb> {
-  if (typeof arg === "function") {
-    return {
-      init: () => arg,
-      maxConcurrent: undefined,
-    };
+  const isDefinition =
+    typeof callback === "object" && callback !== null && "init" in callback;
+  if (!isDefinition) {
+    assertIsCallback(method, name, callback); // anything else than the two is refused as before there were definitions
+    return { init: () => callback };
   }
-  if (arg && typeof arg === "object" && "init" in arg) {
-    const { init, maxConcurrent } = arg;
-    assertIsCallback(method, `${name}.init`, init);
-    if (maxConcurrent !== undefined) {
-      asConcurrentCount(
-        maxConcurrent,
-        `${method}(${name}): ${name}.maxConcurrent`, // here, so it throws where it is written, and for takeWhile and batch too, which don't use it
-      );
-    }
-    return {
-      init: () => {
-        const callback = init();
-        assertIsCallback(method, `${name}.init()`, callback); // here, so no operator checks it again
-        return callback;
-      },
+  const { init, maxConcurrent } = callback;
+  assertIsCallback(method, `${name}.init`, init);
+  if (maxConcurrent !== undefined) {
+    assertIsConcurrentCount(
       maxConcurrent,
-    };
+      `${method}(${name}): ${name}.maxConcurrent`,
+    ); // here and not only in the pipeline, so takeWhile and batch, which don't use it, refuse a wrong one too
   }
-  throw new TypeError(
-    `${method}(${name}): ${name} must be a function, but got ${describe(arg)}`,
-  );
+  return {
+    maxConcurrent,
+    init() {
+      const made = init.call(callback); // as its method, so an `init() {…}` can read its own object with `this`
+      assertIsCallback(method, `${name}.init()`, made); // here, so no operator checks it
+      return made;
+    },
+  };
 }

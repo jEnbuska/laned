@@ -94,17 +94,29 @@ function asCountAndOrder(
 const MAX_CONCURRENT = 50;
 
 /**
- * Validates a count of things that run at once, the `concurrent` option or
- * an operator's `maxConcurrent`: an integer from 1 to 50. Anything else, a
- * fraction or a string included, throws a `RangeError` that starts with
- * `name`.
+ * Throws unless `count` is a count of things that run at once, the
+ * `concurrent` option or a `maxConcurrent`: an integer from 1 to 50.
+ * Anything else, a fraction or a string included, is a `RangeError` that
+ * starts with `name`.
  */
+export function assertIsConcurrentCount(
+  count: unknown,
+  name: string,
+): asserts count is number {
+  const isValid =
+    typeof count === "number" &&
+    Number.isInteger(count) &&
+    count >= 1 &&
+    count <= MAX_CONCURRENT;
+  if (isValid) return;
+  throw new RangeError(
+    `${name} must be an integer from 1 to ${MAX_CONCURRENT}, but got ${describe(count)}`,
+  );
+}
+
+/** Gives `count` back once `assertIsConcurrentCount` has let it through. */
 export function asConcurrentCount(count: number, name: string): number {
-  if (!Number.isInteger(count) || count < 1 || count > MAX_CONCURRENT) {
-    throw new RangeError(
-      `${name} must be an integer from 1 to ${MAX_CONCURRENT}, but got ${describe(count)}`,
-    );
-  }
+  assertIsConcurrentCount(count, name);
   return count;
 }
 

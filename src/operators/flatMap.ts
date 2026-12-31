@@ -1,5 +1,5 @@
 import {
-  getCallbackArgs,
+  asStatefulCallback,
   type IStatefulCallback,
   type LanedCallback,
 } from "./statefulCallback.ts";
@@ -100,7 +100,11 @@ export function flatMap<TIn, TOut>(
     ) => IFlatMapResult<TOut> | PromiseLike<IFlatMapResult<TOut>>
   >,
 ): ICreateOperator<TIn, Awaited<TOut>> {
-  const { init, maxConcurrent } = getCallbackArgs("flatMap", "mapper", mapper);
+  const { init, maxConcurrent } = asStatefulCallback(
+    "flatMap",
+    "mapper",
+    mapper,
+  );
   return function initFlatMap() {
     const callback = init();
     let index = 0;

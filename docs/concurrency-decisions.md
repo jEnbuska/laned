@@ -1611,7 +1611,7 @@ export type IStatefulCallback<Cb extends (...args: any[]) => any> = {
 
 ```ts
 // src/operators/map.ts
-const { init, maxConcurrent } = getCallbackArgs("map", "mapper", mapper); // a wrong one throws here, where it is written
+const { init, maxConcurrent } = asStatefulCallback("map", "mapper", mapper); // a wrong one throws here, where it is written
 return function initMap() {
   const callback = init(); // once for each Laned(…)
   let index = 0;
@@ -1676,9 +1676,10 @@ Measured, in "many-per-step". The most calls at once were 4 loads and 2 saves th
 - **A limit above the pipeline's `concurrent` changes nothing**: the smaller of the two is used (`countCopies` in `src/pipeline/lanes.ts`).
 - **It is checked in the operator's outer function**, so a wrong one is a `RangeError` where it is written, with the range of decision 38: `map(mapper): mapper.maxConcurrent must be an integer from 1 to 50, but got 0`.
 - **`takeWhile` and `batch` have one copy anyway** (decision 21), whatever the definition says.
+- **`init` is called as the definition's method**, as a platform object's are (a stream's `start`, an iterator's `next`), so one written `init() {…}` reads its own object with `this`: `{ start: 10, init() { let sum = this.start; … } }` gave `[11, 13, 16]` for `[1, 2, 3]`. The session's choice, 2026-12-31.
 - **A definition has a signature of its own in each operator, before the plain callback's**, so that nothing a user wrote without types needs them now (the maintainer, 2026-12-30: "what ever we do regarding making the callback types looser and serve more cases we need to make sure that the type inference works nice as previously so we dont cause issues that the user has to be defining the generic typings"). Measured with TypeScript 7.1.2: one signature with both in a union infers a generic function passed by name, `map(later)`, as `unknown`; with the plain callback's signature first, a helper written inline, `map(scan((sum, n) => sum + n, 0))`, has `n` as `unknown`. With the definition's first, both are inferred, and a definition whose callback is a type guard narrows in `filter` and `takeWhile`.
 - **Only the operators take one, not the resolvers**: "Operators only" (the maintainer, 2026-12-31, to "Should the resolvers' callbacks take a definition too, or only the operators'?"). A resolver is never kept in a variable: its callback is written where the pipeline is read, and a pipeline is read once (decision 47), so `init` would run at the moment the user's own call of the helper does. Its callback is sync and called for one item at a time, so `maxConcurrent` would mean nothing there. The one use found is a helper that returns a definition, such as `distinct()`, in `every` or `some`: a resolver refuses the object (`every(predicate): predicate must be a function, but got [object Object]`), and takes what its `init` returns, `every(distinct().init())`, which gave `false` for `[1, 2, 2, 3]` and `true` for `[1, 2, 3]`. Taking one would be a second signature, first, on each of the eleven resolvers with a callback. If the helpers of jEnbuska/laned#26 are reached for in resolvers, that is a ticket of its own.
-- **What it contradicts:** nothing. The protocol has no new message or field, and nothing in `src/pipeline` or `src/runners` knows of a definition. `src/operators` reads `asConcurrentCount` from `src/pipeline/options.ts` for the range.
+- **What it contradicts:** nothing. The protocol has no new message or field, and nothing in `src/pipeline` or `src/runners` knows of a definition. `src/operators` reads `assertIsConcurrentCount` from `src/pipeline/options.ts` for the range: `asConcurrentCount` of decision 27 was split in two for it (the maintainer, 2026-12-31: "some places where we call asConcurrentCount we dont use the return value"), one that asserts and one that gives the count back.
 - **The tests:** `tests/statefulCallback.test.ts`, and "a callback with state" in `tests/types.test.ts`.
 
 ## Open

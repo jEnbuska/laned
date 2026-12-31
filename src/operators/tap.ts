@@ -1,5 +1,5 @@
 import {
-  getCallbackArgs,
+  asStatefulCallback,
   type IStatefulCallback,
   type LanedCallback,
 } from "./statefulCallback.ts";
@@ -39,7 +39,11 @@ export function tap<T>(
 export function tap<T>(
   callback: LanedCallback<(next: T, index: number) => unknown>,
 ): ICreateOperator<T> {
-  const { init, maxConcurrent } = getCallbackArgs("tap", "callback", callback);
+  const { init, maxConcurrent } = asStatefulCallback(
+    "tap",
+    "callback",
+    callback,
+  );
   return function initTap() {
     const call = init();
     let index = 0;

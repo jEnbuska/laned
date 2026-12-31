@@ -317,7 +317,7 @@ await Laned([1, 2, 3], Laned.map(scan((sum, n) => sum + n, 0)), {
 // => [1, 3, 6]
 ```
 
-- **`init` runs when `Laned(…)` is called**, before anything is read, and what it throws is thrown there. An operator that is made and never used doesn't call it.
+- **`init` runs when `Laned(…)` is called**, before anything is read, and what it throws is thrown there. An operator that is made and never used doesn't call it. It is called as the object's method, so one written `init() {…}` can read the object with `this`.
 - **`maxConcurrent` is the most calls of the callback that run at once**, whatever `concurrent` is, while the rest of the pipeline keeps its count: an integer from 1 to 50. Without it, a pipeline with a `concurrent` above 1 makes several of the callback's calls at once, and they share what `init` declared: change that in one go, never across an `await`, or say `maxConcurrent: 1`.
 - **One such object used in two operators has a memory in each**, since each operator calls `init` itself.
 - `takeWhile` and `batch` ask their predicate about one item at a time anyway, so `maxConcurrent` changes nothing there.

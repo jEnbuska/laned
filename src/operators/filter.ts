@@ -1,5 +1,5 @@
 import {
-  getCallbackArgs,
+  asStatefulCallback,
   type IStatefulCallback,
   type LanedCallback,
 } from "./statefulCallback.ts";
@@ -47,7 +47,7 @@ export function filter<T>(
 export function filter<T>(
   predicate: LanedCallback<(next: T, index: number) => unknown>,
 ): ICreateOperator<T> {
-  const { init, maxConcurrent } = getCallbackArgs(
+  const { init, maxConcurrent } = asStatefulCallback(
     "filter",
     "predicate",
     predicate,

@@ -241,6 +241,21 @@ describe("init is called once for each Laned(…), when that is called", () => {
     expect(() => Laned(source, failing)).toThrow("no");
     expect(log.reads).toBe(0);
   });
+
+  test("init is called as the definition's method: one written init() {…} reads its own object with this", async () => {
+    const fromTen = {
+      start: 10,
+      init() {
+        let sum = this.start;
+        return (n: number) => (sum += n);
+      },
+    };
+    const first = Laned([1, 2, 3], Laned.map(fromTen));
+    expect(await first.toArray()).toEqual([11, 13, 16]);
+    fromTen.start = 20;
+    const second = Laned([1, 2, 3], Laned.map(fromTen));
+    expect(await second.toArray()).toEqual([21, 23, 26]);
+  });
 });
 
 describe("maxConcurrent: how many of the callback's calls run at once", () => {

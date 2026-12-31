@@ -1,5 +1,5 @@
 import {
-  getCallbackArgs,
+  asStatefulCallback,
   type IStatefulCallback,
   type LanedCallback,
 } from "./statefulCallback.ts";
@@ -47,7 +47,7 @@ export function takeWhile(
     (next: any, index: number) => boolean | Promise<boolean>
   >,
 ): ICreateOperator<any> {
-  const { init } = getCallbackArgs("takeWhile", "predicate", predicate); // its maxConcurrent changes nothing: takeWhile has one copy anyway
+  const { init } = asStatefulCallback("takeWhile", "predicate", predicate); // its maxConcurrent changes nothing: takeWhile has one copy anyway
   return function initTakeWhile() {
     const callback = init();
     return {
