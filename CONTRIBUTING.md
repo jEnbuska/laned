@@ -32,7 +32,7 @@ Always run pnpm from the repository root. The root package is the library, and [
 | `pnpm test:coverage` | The library's tests with a coverage report in `coverage/`                                          |
 | `pnpm changelog`     | `check` checks the files in `changes/`; `release <version>` adds them to `CHANGELOG.md`            |
 | `pnpm build`         | Builds `dist/` with tsdown and checks the package with publint and Are The Types Wrong             |
-| `pnpm test:examples` | Builds the library and runs both examples                                                          |
+| `pnpm test:examples` | Builds the library and runs the three examples                                                     |
 
 The browser example needs Playwright's browsers once: `pnpm --filter react-vite-example exec playwright install chromium firefox webkit`.
 
