@@ -1362,6 +1362,31 @@ describe("a callback passed by name that takes more than the items", () => {
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
+    test("a predicate written inline that TypeScript reads as a type guard narrows nothing either", () => {
+      const result = Laned(
+        [1, "a", null],
+        Laned.takeUntil((item) => typeof item === "string"),
+      );
+      expectTypeOf(result).toEqualTypeOf<
+        ILanedPipeline<string | number | null>
+      >();
+    });
+
+    test("Boolean passed by name keeps the items' type", () => {
+      const result = Laned([0, 1, 2], Laned.takeUntil(Boolean));
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
+    });
+
+    test("in a generic function, a predicate written inline gets the type parameter", () => {
+      function through<T>(items: T[]) {
+        return Laned(
+          items,
+          Laned.takeUntil((item) => Boolean(item)),
+        );
+      }
+      expectTypeOf(through(["a"])).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
     test("a type guard passed by name narrows nothing: takeUntil gives items it is falsy for too", () => {
       const result = Laned([1, "a", null], Laned.takeUntil(isString));
       expectTypeOf(result).toEqualTypeOf<
@@ -1474,6 +1499,31 @@ describe("a callback passed by name that takes more than the items", () => {
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
+    test("a predicate written inline that TypeScript reads as a type guard narrows nothing either", () => {
+      const result = Laned(
+        [1, "a", null],
+        Laned.dropWhile((item) => typeof item === "string"),
+      );
+      expectTypeOf(result).toEqualTypeOf<
+        ILanedPipeline<string | number | null>
+      >();
+    });
+
+    test("Boolean passed by name keeps the items' type", () => {
+      const result = Laned([0, 1, 2], Laned.dropWhile(Boolean));
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
+    });
+
+    test("in a generic function, a predicate written inline gets the type parameter", () => {
+      function through<T>(items: T[]) {
+        return Laned(
+          items,
+          Laned.dropWhile((item) => Boolean(item)),
+        );
+      }
+      expectTypeOf(through(["a"])).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
     test("a type guard passed by name narrows nothing: dropWhile gives items it is falsy for too", () => {
       const result = Laned([1, "a", null], Laned.dropWhile(isString));
       expectTypeOf(result).toEqualTypeOf<
@@ -1584,6 +1634,31 @@ describe("a callback passed by name that takes more than the items", () => {
         ),
       );
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("a predicate written inline that TypeScript reads as a type guard narrows nothing either", () => {
+      const result = Laned(
+        [1, "a", null],
+        Laned.dropUntil((item) => typeof item === "string"),
+      );
+      expectTypeOf(result).toEqualTypeOf<
+        ILanedPipeline<string | number | null>
+      >();
+    });
+
+    test("Boolean passed by name keeps the items' type", () => {
+      const result = Laned([0, 1, 2], Laned.dropUntil(Boolean));
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
+    });
+
+    test("in a generic function, a predicate written inline gets the type parameter", () => {
+      function through<T>(items: T[]) {
+        return Laned(
+          items,
+          Laned.dropUntil((item) => Boolean(item)),
+        );
+      }
+      expectTypeOf(through(["a"])).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
     test("a type guard passed by name narrows nothing: dropUntil gives items it is falsy for too", () => {
