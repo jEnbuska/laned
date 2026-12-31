@@ -3600,7 +3600,7 @@ describe("a pipeline is its own async iterator", () => {
 
     test("waits for an async source to close", async () => {
       let closed = false;
-      const source = {
+      const source: AsyncIterableIterator<number, undefined> = {
         next: async () => ({ done: false as const, value: 1 }),
         return: async () => {
           await later(undefined, 10);

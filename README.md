@@ -542,7 +542,7 @@ An operator does its work in an async generator. The generator yields a message 
 | `{ type: "READ" }`        | read the next item; the `yield` gives it back                                                                                            |
 | `{ type: "WRITE", data }` | give `data` to the next operator, and go on once it is taken from this one. With one item at a time, only when the next one is asked for |
 
-An operator awaits what it needs awaited itself, as any async function does: an answer, as in `if (await predicate(item)) yield { type: "WRITE", data: item }`, and an item it writes, as in `yield { type: "WRITE", data: await mapper(item) }`. The next operator reads what was written, as it is: `ICreateOperator<TIn, TOut>` reads `TIn` and writes `TOut`, and nothing between them awaits a `Promise`.
+An operator awaits what it needs awaited itself, as any async function does: an answer, as in `if (await predicate(item)) yield { type: "WRITE", data: item }`, and an item it writes, as in `yield { type: "WRITE", data: await mapper(item) }`. The next operator reads what was written, as it is: `ICreateOperator<TIn, TOut>` reads `TIn` and writes `TOut`, and nothing between them awaits a `Promise`. An operator that reads less than it is given is a type error: one for strings is refused where the items are numbers too, as an array's `map` refuses a callback for strings there.
 
 Everything it gives, it yields. It is finished when it returns, and the source is closed then; a value it returns is ignored. Anything else it yields, or a bare `yield`, rejects the pipeline with a `TypeError`.
 
