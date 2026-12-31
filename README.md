@@ -444,7 +444,7 @@ await doubled().first();
 
 Every one but `compose` is a function of `ops`, which is imported beside `Laned`: `ops.map(mapper)`, `ops.take(count)`. `compose` is imported by its own name.
 
-- A type guard in `filter` and an assertion function in `tap` narrow the items' type for the operators after them: `tap(assertIsString)` gives strings on, and rejects the pipeline with what `assertIsString` throws for an item that is none. An `async` callback can't be an assertion function, and an `asserts item` with no type narrows nothing.
+- A type guard in `filter` and an assertion function in `tap` narrow the items' type for the operators after them: `tap(assertIsString)` gives strings on, and rejects the pipeline with what `assertIsString` throws for an item that is none. A type guard of more than the items are, such as an `isStringOrNumber` over strings, leaves their type as it is, as in the native `filter`. An `async` callback can't be an assertion function, and an `asserts item` with no type narrows nothing.
 - A count that isn't a number from 0 up throws a `RangeError`, and a callback that is neither a function nor an object with an `init` function ([A callback that remembers](#a-callback-that-remembers)) a `TypeError`, at once.
 - `flatMap`'s mapper must return an iterable or an iterator, sync or async, or a `Promise` of one: an array, a generator and an async generator all do. Every `Promise` on the way is awaited. A string or a plain value rejects with a `TypeError`.
 
