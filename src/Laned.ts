@@ -13,9 +13,10 @@ import { createPipeline } from "./pipeline/createPipeline.ts";
  *   operator gets it: one item at a time and in order, unless the options
  *   say `concurrent`.
  * - The operators are functions of `ops`, the export beside `Laned`:
- *   `ops.map`, `filter`, `tap`, `take`, `takeWhile`, `drop`, `dropLast`,
- *   `flat`, `flatMap`, `mapPairwise` and `batch`. `compose`, an export of its
- *   own, makes one operator of several.
+ *   `ops.map`, `filter`, `tap`, `take`, `takeWhile`, `takeUntil`, `drop`,
+ *   `dropWhile`, `dropUntil`, `dropLast`, `flat`, `flatMap`, `mapPairwise`
+ *   and `batch`. `compose`, an export of its own, makes one operator of
+ *   several.
  *
  * @param source An iterable, an iterator or an async iterable. A `Promise`
  *   of one is not a source: `await` it first.

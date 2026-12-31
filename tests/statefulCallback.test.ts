@@ -152,6 +152,45 @@ describe("the state starts again for each Laned(…)", () => {
     expect(second).toEqual([1, 2]);
   });
 
+  test("takeUntil: a definition kept in a variable starts from the beginning", async () => {
+    const untilSumIsSix = ops.takeUntil({
+      init: () => {
+        let sum = 0;
+        return (n: number) => (sum += n) >= 6;
+      },
+    });
+    const first = await Laned([1, 2, 3, 4], untilSumIsSix).toArray();
+    const second = await Laned([1, 2, 3, 4], untilSumIsSix).toArray();
+    expect(first).toEqual([1, 2, 3]);
+    expect(second).toEqual([1, 2, 3]);
+  });
+
+  test("dropWhile: a definition kept in a variable starts from the beginning", async () => {
+    const whileSumIsUnderSix = ops.dropWhile({
+      init: () => {
+        let sum = 0;
+        return (n: number) => (sum += n) < 6;
+      },
+    });
+    const first = await Laned([1, 2, 3, 4], whileSumIsUnderSix).toArray();
+    const second = await Laned([1, 2, 3, 4], whileSumIsUnderSix).toArray();
+    expect(first).toEqual([3, 4]);
+    expect(second).toEqual([3, 4]);
+  });
+
+  test("dropUntil: a definition kept in a variable starts from the beginning", async () => {
+    const untilSumIsSix = ops.dropUntil({
+      init: () => {
+        let sum = 0;
+        return (n: number) => (sum += n) >= 6;
+      },
+    });
+    const first = await Laned([1, 2, 3, 4], untilSumIsSix).toArray();
+    const second = await Laned([1, 2, 3, 4], untilSumIsSix).toArray();
+    expect(first).toEqual([4]);
+    expect(second).toEqual([4]);
+  });
+
   test("batch: a definition kept in a variable starts from the beginning", async () => {
     const eachGroupOneLonger = ops.batch({
       init: () => {
@@ -429,6 +468,63 @@ describe("maxConcurrent: how many of the callback's calls run at once", () => {
         { concurrent: 4 },
       );
       expect(await result.toArray()).toEqual([1, 2, 3, 4]);
+      expect(calls.most).toBe(1);
+    });
+
+    test("takeUntil, concurrent 4, with maxConcurrent: 3: one call at once", async () => {
+      const calls = { now: 0, most: 0 };
+      const result = Laned(
+        numbers,
+        ops.takeUntil({
+          maxConcurrent: 3,
+          init: () => async (n: number) => {
+            calls.most = Math.max(calls.most, ++calls.now);
+            await later(undefined, 3);
+            calls.now--;
+            return n >= 5;
+          },
+        }),
+        { concurrent: 4 },
+      );
+      expect(await result.toArray()).toEqual([1, 2, 3, 4, 5]);
+      expect(calls.most).toBe(1);
+    });
+
+    test("dropWhile, concurrent 4, with maxConcurrent: 3: one call at once", async () => {
+      const calls = { now: 0, most: 0 };
+      const result = Laned(
+        numbers,
+        ops.dropWhile({
+          maxConcurrent: 3,
+          init: () => async (n: number) => {
+            calls.most = Math.max(calls.most, ++calls.now);
+            await later(undefined, 3);
+            calls.now--;
+            return n < 5;
+          },
+        }),
+        { concurrent: 4 },
+      );
+      expect(await result.toArray()).toEqual([5, 6, 7, 8]);
+      expect(calls.most).toBe(1);
+    });
+
+    test("dropUntil, concurrent 4, with maxConcurrent: 3: one call at once", async () => {
+      const calls = { now: 0, most: 0 };
+      const result = Laned(
+        numbers,
+        ops.dropUntil({
+          maxConcurrent: 3,
+          init: () => async (n: number) => {
+            calls.most = Math.max(calls.most, ++calls.now);
+            await later(undefined, 3);
+            calls.now--;
+            return n >= 5;
+          },
+        }),
+        { concurrent: 4 },
+      );
+      expect(await result.toArray()).toEqual([6, 7, 8]);
       expect(calls.most).toBe(1);
     });
 
