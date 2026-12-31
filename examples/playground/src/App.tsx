@@ -504,6 +504,9 @@ function StepLine(props: IStepsProps & { step: Step }) {
           <span className="grip">⠿</span>
           <span className="fn-name">compose</span>({removeButton}
         </div>
+        <div className="line indent">
+          <span className="fn-name">compose.of</span>(),
+        </div>
         <Steps {...props} steps={step.steps ?? []} parent={step.id} />
         <div className="line">),</div>
       </div>

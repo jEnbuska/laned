@@ -154,7 +154,7 @@ await Laned(
 - The predicates of `takeWhile` and `batch` are awaited too. Each is asked about one item at a time, whatever `{ concurrent }` says.
 - The resolvers' callbacks are not awaited either, and one that returns a `Promise` is a type error.
 
-### `compose(…operators)`
+### `compose(compose.of<T>(), …operators)`
 
 Makes one operator of several, so that you can name a part of a pipeline and use it again. It is an export of its own, beside `Laned` and `ops`:
 
@@ -162,7 +162,8 @@ Makes one operator of several, so that you can name a part of a pipeline and use
 import { Laned, ops, compose } from "@jenbuska/laned";
 
 const shortWords = compose(
-  ops.map((word: string) => word.trim()),
+  compose.of<string>(),
+  ops.map((word) => word.trim()),
   ops.filter((word) => word.length < 5),
 );
 
@@ -172,6 +173,23 @@ await Laned(["milk ", "sugar"], shortWords).toArray();
 // => ["milk"]
 ```
 
+Its first argument is always `compose.of<T>()`, which says what it takes: here, strings. A composable kept in a variable has no pipeline to take its items' type from, so the type is said once, at its top, and every callback after it gets its types from there. `compose.of<T>()` is no operator: it is there for its type, and the pipeline runs only the operators after it. A `compose` that doesn't start with it throws a `TypeError`.
+
+Written inside a pipeline, or inside another `compose`, it needs no type: `compose.of()` takes the type of the items there. Kept in a variable it needs one: without it the composable takes `never`.
+
+```ts
+await Laned(
+  [" tea ", " coffee "],
+  compose(
+    compose.of(),
+    ops.map((word) => word.trim()),
+    ops.filter((word) => word.length < 5),
+  ),
+  ops.map((word) => word.toUpperCase()),
+).toArray();
+// => ["TEA"]
+```
+
 It is a name for its operators and nothing more: a pipeline runs them as if they were written out in it. So it takes no options, and how many items are in work at once is the pipeline's `concurrent` (below).
 
 It starts from the beginning in every pipeline, so a `take(3)` in it counts anew each time. For one that takes arguments, write a function that returns it:
@@ -179,7 +197,8 @@ It starts from the beginning in every pipeline, so a `take(3)` in it counts anew
 ```ts
 const startingWith = (letter: string) =>
   compose(
-    ops.filter((word: string) => word.startsWith(letter)),
+    compose.of<string>(),
+    ops.filter((word) => word.startsWith(letter)),
     ops.map((word) => word.toUpperCase()),
   );
 
@@ -437,7 +456,7 @@ await doubled().first();
 | `flatMap(mapper)`      | each item of the iterable or iterator, sync or async, `mapper(item, index)` returns | `flatMap((n) => [n, n * 10])` over `[1, 2]` gives `1, 10, 2, 20`     |
 | `mapPairwise(mapper)`  | what `mapper(previous, next)` returns for each item and the one before it           | `mapPairwise((a, b) => b - a)` over `[1, 2, 4]` gives `1, 2`         |
 | `batch(predicate)`     | arrays of items; a falsy `predicate(group, next, index)` starts a new group         | `batch((group) => group.length < 2)` over `[1, 2, 3]`: `[1, 2], [3]` |
-| `compose(…operators)`  | what its operators give, one after another                                          | see above                                                            |
+| `compose(…operators)`  | what its operators give, one after another                                          | starts with `compose.of<T>()`: see above                             |
 
 Every one but `compose` is a function of `ops`, which is imported beside `Laned`: `ops.map(mapper)`, `ops.take(count)`. `compose` is imported by its own name.
 
@@ -571,7 +590,7 @@ The package carries its own documentation: every operator, resolver and option h
 ## laned
 
 - A pipeline is one call: `await Laned(source, ops.map(f), ops.filter(g), { concurrent: 3 }).toArray()`. There is no `Laned.from(…)` and no chain of operator methods.
-- The operators are functions of `ops`, and `compose`, which makes one operator of several, is an export of its own: `import { Laned, ops, compose } from "@jenbuska/laned"`. The resolvers (`toArray()`, `first()`, `reduce()` and the others) are methods of what `Laned(…)` returns, and each gives a `Promise`.
+- The operators are functions of `ops`, and `compose`, which makes one operator of several, is an export of its own: `import { Laned, ops, compose } from "@jenbuska/laned"`. A `compose` starts with `compose.of<T>()`, which says what it takes: `compose(compose.of<string>(), ops.map(f), ops.filter(g))`. The resolvers (`toArray()`, `first()`, `reduce()` and the others) are methods of what `Laned(…)` returns, and each gives a `Promise`.
 - An operator's callback may be async. A resolver's callback may not.
 - A pipeline is read once: a second resolver on the same pipeline rejects. Call `Laned(…)` again for each read.
 - Before using an operator, a resolver or an option, read its JSDoc in `node_modules/@jenbuska/laned/dist/index.d.ts`, or `node_modules/@jenbuska/laned/README.md`.

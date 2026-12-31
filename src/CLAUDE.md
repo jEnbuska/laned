@@ -23,7 +23,7 @@ Take `Laned([1, 2, 3], ops.map(double), ops.take(2), { concurrent: 2 }).toArray(
 
 - `Laned.ts`: the `Laned` function, and nothing on it.
 - `ops.ts`: the list of operators. `index.ts` exports it as the namespace `ops` (`export * as ops`), so what it exports is what an editor lists after `ops.`. `compose` is not in it: `index.ts` exports it by its own name (decision 50 in `docs/concurrency-decisions.md`).
-- `overloads.ts`: the typed signatures, for up to 30 operators: `ILaned`, the `Laned` function's own type, and `ILanedCompose`, the type of `compose`. Its header says why they are overloads and why the longest comes first. Its lines are very long: search it, don't read it whole.
+- `overloads.ts`: the typed signatures, for up to 30 operators: `ILaned`, the `Laned` function's own type, and `ILanedCompose`, the type of `compose` and of `compose.of`. Its header says why they are overloads and why the longest comes first. Its lines are very long: search it, don't read it whole.
 - `types.ts`: the public types of the source, the options and the pipeline with its resolvers.
 - `protocol.ts`: what an operator is, the two messages its generator yields, and the range of a count of things that run at once (`assertIsConcurrentCount`), which an operator's `maxConcurrent`, a callback's and the `concurrent` option share.
 - `pipeline/`: starting a pipeline, the loop, the jobs, closing, errors and aborts. Its rules are in [`pipeline/CLAUDE.md`](pipeline/CLAUDE.md).
@@ -78,7 +78,7 @@ Code must run on the oldest runtimes the library supports: Node.js 22.12 (`engin
 The [README](../README.md) is the reference: every operator and resolver has a line in its tables, and the sections before them explain what many share (laziness, awaiting, `compose`, the `signal` option, errors). The JSDoc on a function summarises it.
 
 - A behaviour change updates the README in the same PR, and the JSDoc too if what it says changes.
-- The JSDoc a user sees in an editor is in four places, and each has an `@example` with its real output: on the operator's own function (`operators/<name>.ts`), on each resolver in `ILanedPipeline` (`types.ts`, not on the function in `resolvers/`), on the first signature of `ILanedCompose` (`overloads.ts`, which an editor shows for every call of `compose`) and on the `Laned` constant (`Laned.ts`). The `compose` constant (`operators/compose.ts`) has a short one, which completion shows. Completion after `ops.` shows the operator's own JSDoc.
+- The JSDoc a user sees in an editor is in four places, and each has an `@example` with its real output: on the operator's own function (`operators/<name>.ts`), on each resolver in `ILanedPipeline` (`types.ts`, not on the function in `resolvers/`), on the first signature of `ILanedCompose` and on its `of` (`overloads.ts`: an editor shows the first signature's for every call of `compose`, and `of`'s for `compose.of`) and on the `Laned` constant (`Laned.ts`). The `compose` constant (`operators/compose.ts`) has a short one, which completion shows. Completion after `ops.` shows the operator's own JSDoc.
 - To see what a user gets, run `pnpm build` and read `dist/index.d.ts`: the JSDoc is published in it, and it is what an editor and a user's AI assistant read.
 - Every example shows the real output, as `// => <value>` on the line after it. Run each example before committing it.
 - When code and docs disagree, find out which one is intended before changing either. If the code is wrong, that's a bug ticket.
