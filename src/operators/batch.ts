@@ -2,6 +2,7 @@ import {
   toStatefulCallback,
   type IStatefulCallback,
   type LanedCallback,
+  type WhenItemsAreKnown,
 } from "./statefulCallback.ts";
 import type { ICreateOperator } from "../protocol.ts";
 import { isNonEmptyArray } from "../utils/array.ts";
@@ -38,9 +39,31 @@ import { isNonEmptyArray } from "../utils/array.ts";
  * ```
  */
 export function batch<T>(
+  predicate: WhenItemsAreKnown<
+    T,
+    IStatefulCallback<
+      (
+        acc: NoInfer<[T, ...T[]]>,
+        next: NoInfer<T>,
+        index: number,
+      ) => boolean | Promise<boolean>
+    >
+  >, // a signature of its own, the first, and before the same without NoInfer: statefulCallback.ts says why
+): ICreateOperator<T, [T, ...T[]]>;
+export function batch<T>(
   predicate: IStatefulCallback<
     (acc: [T, ...T[]], next: T, index: number) => boolean | Promise<boolean>
-  >, // a signature of its own, and the first: statefulCallback.ts says why
+  >,
+): ICreateOperator<T, [T, ...T[]]>;
+export function batch<T>(
+  predicate: WhenItemsAreKnown<
+    T,
+    (
+      acc: NoInfer<[T, ...T[]]>,
+      next: NoInfer<T>,
+      index: number,
+    ) => boolean | Promise<boolean>
+  >,
 ): ICreateOperator<T, [T, ...T[]]>;
 export function batch<T>(
   predicate: (
