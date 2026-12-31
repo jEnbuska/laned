@@ -26,22 +26,21 @@ export type ILanedResult<TOut> = ILanedRead | ILanedWrite<TOut>;
  * fails or is left early it is returned too, and nobody takes what it yields
  * then: no operator is thrown at.
  *
- * `next` is in the type twice: as `AsyncGenerator`'s method, and as a
- * property. TypeScript checks a method's parameter both ways and a
- * property's one way. So only with the property is an operator that reads
- * strings refused where the items are numbers too, as an array's `map`
- * refuses a callback for strings there. One that reads more than it is
- * given is accepted.
+ * `next` is `AsyncGenerator`'s own, declared again as a property.
+ * TypeScript checks a method's parameter both ways and a property's one
+ * way. So only as a property is an operator that reads strings refused
+ * where the items are numbers too, as an array's `map` refuses a callback
+ * for strings there. One that reads more than it is given is accepted.
  */
-export type ILanedOperator<TIn, TOut = TIn> = AsyncGenerator<
+export interface ILanedOperator<TIn, TOut = TIn> extends AsyncGenerator<
   ILanedResult<TOut>,
   void,
   TIn
-> & {
+> {
   next: (
     ...[value]: [] | [TIn]
   ) => Promise<IteratorResult<ILanedResult<TOut>, void>>;
-};
+}
 
 /** Starts one copy of an operator. */
 type IRunOperator<TIn, TOut = TIn> = () => ILanedOperator<TIn, TOut>;
