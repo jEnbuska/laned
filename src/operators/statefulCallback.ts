@@ -5,6 +5,21 @@
 // generic function passed by name, as in `map(later)`, as `unknown`. With
 // the plain callback's first, a helper written inline, as in
 // `map(scan((sum, n) => sum + n, 0))`, gets no types from the source.
+//
+// An operator that gives its items on as they are (`tap`, `filter`,
+// `takeWhile` and `batch`) has each of the two twice: first with the
+// callback's parameters in `NoInfer`, then without. A function passed by
+// name has its parameter's type already, and without `NoInfer` that type
+// becomes the items': `tap(console.log)` made them `any`, and
+// `filter(Boolean)` `unknown`. With it the items' type comes from the
+// pipeline alone. Where nothing gives one, as for an operator kept in a
+// variable, that signature's callback is a `never`, which no callback fits
+// (`unknown extends T ? never : …`, written out in each: there is no type
+// for it), so the one after it reads the type from the callback, as before.
+// Without that, `filter(isTruthy)` kept in a variable, with a generic
+// `isTruthy`, is an operator for `unknown` and no longer one for any items.
+// A type guard's signature needs no such twin. An assertion's in `tap`
+// does: any function fits `asserts next is R`, so no function gets past it.
 import { assertIsCallback } from "./utils.ts";
 import { assertIsConcurrentCount } from "../protocol.ts";
 

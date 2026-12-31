@@ -32,6 +32,13 @@ export function takeWhile<T, R extends T>(
   predicate: IStatefulCallback<(next: T, index: number) => next is R>, // a signature of its own, and the first: statefulCallback.ts says why
 ): ICreateOperator<T, R>;
 export function takeWhile<T>(
+  predicate: unknown extends T
+    ? never
+    : IStatefulCallback<
+        (next: NoInfer<T>, index: number) => boolean | Promise<boolean>
+      >, // `never` where no pipeline gives T, so that call goes on to the same signature without NoInfer: statefulCallback.ts says why
+): ICreateOperator<T>;
+export function takeWhile<T>(
   predicate: IStatefulCallback<
     (next: T, index: number) => boolean | Promise<boolean>
   >,
@@ -39,6 +46,11 @@ export function takeWhile<T>(
 export function takeWhile<T, R extends T>(
   predicate: (next: T, index: number) => next is R,
 ): ICreateOperator<T, R>;
+export function takeWhile<T>(
+  predicate: unknown extends T
+    ? never
+    : (next: NoInfer<T>, index: number) => boolean | Promise<boolean>,
+): ICreateOperator<T>;
 export function takeWhile<T>(
   predicate: (next: T, index: number) => boolean | Promise<boolean>,
 ): ICreateOperator<T>;

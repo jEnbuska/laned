@@ -38,9 +38,29 @@ import { isNonEmptyArray } from "../utils/array.ts";
  * ```
  */
 export function batch<T>(
+  predicate: unknown extends T
+    ? never
+    : IStatefulCallback<
+        (
+          acc: NoInfer<[T, ...T[]]>,
+          next: NoInfer<T>,
+          index: number,
+        ) => boolean | Promise<boolean>
+      >, // a signature of its own, and the first; `never` where no pipeline gives T, so that call goes on to the same signature without NoInfer: statefulCallback.ts says why
+): ICreateOperator<T, [T, ...T[]]>;
+export function batch<T>(
   predicate: IStatefulCallback<
     (acc: [T, ...T[]], next: T, index: number) => boolean | Promise<boolean>
-  >, // a signature of its own, and the first: statefulCallback.ts says why
+  >,
+): ICreateOperator<T, [T, ...T[]]>;
+export function batch<T>(
+  predicate: unknown extends T
+    ? never
+    : (
+        acc: NoInfer<[T, ...T[]]>,
+        next: NoInfer<T>,
+        index: number,
+      ) => boolean | Promise<boolean>,
 ): ICreateOperator<T, [T, ...T[]]>;
 export function batch<T>(
   predicate: (

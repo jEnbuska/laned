@@ -53,11 +53,21 @@ import type { ICreateOperator } from "../protocol.ts";
  * ```
  */
 export function tap<T, R extends T>(
-  callback: IStatefulCallback<(next: T, index: number) => asserts next is R>, // a signature of its own, and the first: statefulCallback.ts says why
+  callback: unknown extends T
+    ? never
+    : IStatefulCallback<(next: NoInfer<T>, index: number) => asserts next is R>, // a signature of its own, and the first; `never` where no pipeline gives T, so that call goes on to the same signature without NoInfer: statefulCallback.ts says why
+): ICreateOperator<T, R>;
+export function tap<T, R extends T>(
+  callback: IStatefulCallback<(next: T, index: number) => asserts next is R>,
 ): ICreateOperator<T, R>;
 export function tap<T>(
   callback: IStatefulCallback<(next: T, index: number) => unknown>,
 ): ICreateOperator<T>;
+export function tap<T, R extends T>(
+  callback: unknown extends T
+    ? never
+    : (next: NoInfer<T>, index: number) => asserts next is R,
+): ICreateOperator<T, R>;
 export function tap<T, R extends T>(
   callback: (next: T, index: number) => asserts next is R,
 ): ICreateOperator<T, R>;
