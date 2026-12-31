@@ -519,7 +519,7 @@ function StepLine(props: IStepsProps & { step: Step }) {
   return (
     <div className="line step" {...drag}>
       <span className="grip">⠿</span>
-      <span className="fn-name">Laned.</span>
+      <span className="fn-name">ops.</span>
       <select
         className="inline fn-name"
         value={operator}

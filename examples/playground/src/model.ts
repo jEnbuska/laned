@@ -1,6 +1,6 @@
 // The pipeline the playground shows as code, and how it is run: with the real
 // `Laned`, and every callback wrapped so that its calls are written down.
-import { Laned } from "@jenbuska/laned";
+import { Laned, ops } from "@jenbuska/laned";
 import { sleep, type Fn, type FnKind } from "./functions";
 
 export type OperatorName =
@@ -194,7 +194,7 @@ type IPipelineResult = {
   return(): Promise<IteratorResult<unknown, undefined>>;
 };
 const run = Laned as unknown as ILoose;
-const operators = Laned as unknown as Record<
+const operators = { ...ops, compose: Laned.compose } as unknown as Record<
   string,
   (...args: unknown[]) => unknown
 >;
