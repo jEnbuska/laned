@@ -891,6 +891,28 @@ describe("a callback passed by name that takes more than the items", () => {
     }
   }
   const isString = (item: unknown): item is string => typeof item === "string";
+  function collecting(): IStatefulCallback<(next: unknown) => void> {
+    return {
+      init: () => {
+        const seen: unknown[] = [];
+        return (next) => void seen.push(next);
+      },
+    };
+  }
+  function firstTime(): IStatefulCallback<(next: unknown) => boolean> {
+    return {
+      maxConcurrent: 1,
+      init: () => {
+        const seen = new Set<unknown>();
+        return (next) => seen.size < seen.add(next).size;
+      },
+    };
+  }
+  function sameAsLast(): IStatefulCallback<
+    (group: unknown[], next: unknown) => boolean
+  > {
+    return { init: () => (group, next) => group.at(-1) === next };
+  }
 
   describe("tap", () => {
     test("console.log by name keeps the items' type", () => {
@@ -910,6 +932,19 @@ describe("a callback passed by name that takes more than the items", () => {
 
     test("a function that takes unknown, in a definition, keeps the items' type", () => {
       const result = Laned(["a"], Laned.tap({ init: () => log }));
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("a callback written inline with a type on its parameter keeps the items' type", () => {
+      const result = Laned(
+        ["a"],
+        Laned.tap((item: unknown) => void item),
+      );
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("a definition a helper returns, with its type fixed, keeps the items' type", () => {
+      const result = Laned(["a"], Laned.tap(collecting()));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
@@ -1046,6 +1081,19 @@ describe("a callback passed by name that takes more than the items", () => {
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
+    test("a callback written inline with a type on its parameter keeps the items' type", () => {
+      const result = Laned(
+        ["a"],
+        Laned.filter((item: unknown) => Boolean(item)),
+      );
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("a definition a helper returns, with its type fixed, keeps the items' type", () => {
+      const result = Laned(["a"], Laned.filter(firstTime()));
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
     test("the operator after one by name reads the items' type, with no annotation", () => {
       const result = Laned(
         ["a"],
@@ -1142,6 +1190,19 @@ describe("a callback passed by name that takes more than the items", () => {
 
     test("a predicate that takes less than a string, in a definition, keeps the items' type", () => {
       const result = Laned(["a"], Laned.takeWhile({ init: () => isLong }));
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("a callback written inline with a type on its parameter keeps the items' type", () => {
+      const result = Laned(
+        ["a"],
+        Laned.takeWhile((item: unknown) => Boolean(item)),
+      );
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+    });
+
+    test("a definition a helper returns, with its type fixed, keeps the items' type", () => {
+      const result = Laned(["a"], Laned.takeWhile(firstTime()));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     });
 
@@ -1243,6 +1304,23 @@ describe("a callback passed by name that takes more than the items", () => {
 
     test("a predicate that takes less than strings, in a definition, gives groups of the items' type", () => {
       const result = Laned(["a"], Laned.batch({ init: () => sameLength }));
+      expectTypeOf(result).toEqualTypeOf<
+        ILanedPipeline<[string, ...string[]]>
+      >();
+    });
+
+    test("a callback written inline with a type on its parameter gives groups of the items' type", () => {
+      const result = Laned(
+        ["a"],
+        Laned.batch((group: unknown[], next: unknown) => group[0] === next),
+      );
+      expectTypeOf(result).toEqualTypeOf<
+        ILanedPipeline<[string, ...string[]]>
+      >();
+    });
+
+    test("a definition a helper returns, with its type fixed, gives groups of the items' type", () => {
+      const result = Laned(["a"], Laned.batch(sameAsLast()));
       expectTypeOf(result).toEqualTypeOf<
         ILanedPipeline<[string, ...string[]]>
       >();
