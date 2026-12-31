@@ -14,9 +14,9 @@ import {
   closeIterator,
   type AnyIterator,
 } from "../utils/iterable.ts";
-import type { ILanedOperator } from "../protocol.ts";
+import { asConcurrentCount, type ILanedOperator } from "../protocol.ts";
 import { PipelineJob } from "./PipelineJob.ts";
-import { asConcurrentCount, type SplitLanedOptions } from "./options.ts";
+import type { SplitLanedOptions } from "./options.ts";
 
 /**
  * Calls every operator and makes its generators, none of them started: an

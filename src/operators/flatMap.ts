@@ -1,4 +1,8 @@
-import { assertIsCallback } from "./utils.ts";
+import {
+  toStatefulCallback,
+  type IStatefulCallback,
+  type LanedCallback,
+} from "./statefulCallback.ts";
 import { describe } from "../utils/error.ts";
 import type { ICreateOperator } from "../protocol.ts";
 import {
@@ -56,9 +60,12 @@ function toAsyncIterable<T>(value: IFlatMapResult<T>): AsyncIterable<T> {
  * It reads what the mapper returned one item at a time, so an operator after
  * it that stops early, such as `take`, leaves the rest unread and closes it.
  *
- * @param mapper Called with each item and its index, which counts from 0.
+ * @param mapper Called with each item and its index, which counts from 0. Or a
+ *   definition, `{ init, maxConcurrent? }`, whose `init` returns that function
+ *   for each `Laned(…)`: see `IStatefulCallback`.
  * @returns An operator for `Laned(source, …operators)`.
- * @throws {TypeError} When `mapper` isn't a function.
+ * @throws {TypeError} When `mapper` is neither a function nor such a
+ *   definition.
  * @example
  * ```ts
  * await Laned([1, 2], Laned.flatMap((n) => [n, n * 10])).toArray();
@@ -72,19 +79,41 @@ function toAsyncIterable<T>(value: IFlatMapResult<T>): AsyncIterable<T> {
  * ```
  */
 export function flatMap<TIn, TOut>(
+  mapper: IStatefulCallback<
+    (
+      next: TIn,
+      index: number,
+    ) => IFlatMapResult<TOut> | PromiseLike<IFlatMapResult<TOut>>
+  >, // a signature of its own, and the first: statefulCallback.ts says why
+): ICreateOperator<TIn, Awaited<TOut>>;
+export function flatMap<TIn, TOut>(
   mapper: (
     next: TIn,
     index: number,
   ) => IFlatMapResult<TOut> | PromiseLike<IFlatMapResult<TOut>>,
+): ICreateOperator<TIn, Awaited<TOut>>;
+export function flatMap<TIn, TOut>(
+  mapper: LanedCallback<
+    (
+      next: TIn,
+      index: number,
+    ) => IFlatMapResult<TOut> | PromiseLike<IFlatMapResult<TOut>>
+  >,
 ): ICreateOperator<TIn, Awaited<TOut>> {
-  assertIsCallback("flatMap", "mapper", mapper);
+  const { init, maxConcurrent } = toStatefulCallback(
+    "flatMap",
+    "mapper",
+    mapper,
+  );
   return function initFlatMap() {
+    const callback = init();
     let index = 0;
     return {
+      maxConcurrent,
       run: async function* runFlatMap() {
         while (true) {
           const next = yield { type: "READ" };
-          const answer = await mapper(next, index++);
+          const answer = await callback(next, index++);
           for await (const data of toAsyncIterable(answer)) {
             yield { type: "WRITE", data: await data }; // an item can be a Promise: an async iterator made by hand can give one too
           }

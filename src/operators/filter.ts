@@ -1,4 +1,8 @@
-import { assertIsCallback } from "./utils.ts";
+import {
+  toStatefulCallback,
+  type IStatefulCallback,
+  type LanedCallback,
+} from "./statefulCallback.ts";
 import type { ICreateOperator } from "../protocol.ts";
 
 /**
@@ -8,9 +12,13 @@ import type { ICreateOperator } from "../protocol.ts";
  * A `Promise` the predicate returns is awaited, and what it resolves to is
  * the answer. A type guard narrows the type of the items that go on.
  *
- * @param predicate Called with each item and its index, which counts from 0.
+ * @param predicate Called with each item and its index, which counts from
+ *   0. Or a
+ *   definition, `{ init, maxConcurrent? }`, whose `init` returns that function
+ *   for each `Laned(…)`: see `IStatefulCallback`.
  * @returns An operator for `Laned(source, …operators)`.
- * @throws {TypeError} When `predicate` isn't a function.
+ * @throws {TypeError} When `predicate` is neither a function nor such a
+ *   definition.
  * @example
  * ```ts
  * await Laned([1, 2, 3, 4], Laned.filter((n) => n % 2 === 0)).toArray();
@@ -25,22 +33,34 @@ import type { ICreateOperator } from "../protocol.ts";
  * ```
  */
 export function filter<T, TOut extends T>(
+  predicate: IStatefulCallback<(next: T, index: number) => next is TOut>, // a signature of its own, and the first: statefulCallback.ts says why
+): ICreateOperator<T, TOut>;
+export function filter<T>(
+  predicate: IStatefulCallback<(next: T, index: number) => unknown>,
+): ICreateOperator<T>;
+export function filter<T, TOut extends T>(
   predicate: (next: T, index: number) => next is TOut,
 ): ICreateOperator<T, TOut>;
 export function filter<T>(
   predicate: (next: T, index: number) => unknown,
 ): ICreateOperator<T>;
 export function filter<T>(
-  predicate: (next: T, index: number) => unknown,
+  predicate: LanedCallback<(next: T, index: number) => unknown>,
 ): ICreateOperator<T> {
-  assertIsCallback("filter", "predicate", predicate);
+  const { init, maxConcurrent } = toStatefulCallback(
+    "filter",
+    "predicate",
+    predicate,
+  );
   return function initFilter() {
+    const callback = init();
     let index = 0;
     return {
+      maxConcurrent,
       run: async function* runFilter() {
         while (true) {
           const data = yield { type: "READ" };
-          if (await predicate(data, index++)) {
+          if (await callback(data, index++)) {
             yield { type: "WRITE", data };
           }
         }

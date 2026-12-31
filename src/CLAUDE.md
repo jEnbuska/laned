@@ -4,7 +4,7 @@ Rules for `src/`, on top of the root [CLAUDE.md](../CLAUDE.md).
 
 ## Public API
 
-- The public API is exactly what [`index.ts`](index.ts) exports: the `Laned` function, with the operators as its properties, and the `ILaned` (the function's own type), `ILanedPipeline` (what it returns), `ICreateOperator`, `ILanedOperator`, `ILanedResult`, `ILanedSource`, `ILanedOptions`, `ILanedConcurrent` and `ILanedOrder` types. Anything else in `src/` is internal and may change freely.
+- The public API is exactly what [`index.ts`](index.ts) exports: the `Laned` function, with the operators as its properties, and the `ILaned` (the function's own type), `ILanedPipeline` (what it returns), `ICreateOperator`, `ILanedOperator`, `ILanedResult`, `ILanedSource`, `ILanedOptions`, `ILanedConcurrent`, `ILanedOrder` and `IStatefulCallback` types. Anything else in `src/` is internal and may change freely.
 - A change to the public API's behaviour or types is a breaking change unless it only adds something or fixes a behaviour that contradicts the docs. Breaking changes need the user's OK. The version number is the user's, in the release PR.
 
 ## How a pipeline runs
@@ -24,10 +24,10 @@ Take `Laned([1, 2, 3], Laned.map(double), Laned.take(2), { concurrent: 2 }).toAr
 - `Laned.ts`: the `Laned` function, with the list of operators.
 - `overloads.ts`: the typed signatures, for up to 30 operators. Its header says why they are overloads and why the longest comes first. Its lines are very long: search it, don't read it whole.
 - `types.ts`: the public types of the source, the options and the pipeline with its resolvers.
-- `protocol.ts`: what an operator is, and the two messages its generator yields.
+- `protocol.ts`: what an operator is, the two messages its generator yields, and the range of a count of things that run at once (`assertIsConcurrentCount`), which an operator's `maxConcurrent`, a callback's and the `concurrent` option share.
 - `pipeline/`: starting a pipeline, the loop, the jobs, closing, errors and aborts. Its rules are in [`pipeline/CLAUDE.md`](pipeline/CLAUDE.md).
 - `runners/`: one runner for each order, and the one for a count of 1. Its rules are in [`runners/CLAUDE.md`](runners/CLAUDE.md).
-- `operators/`: one file per operator, and `compose`. Writing one is in [`operators/CLAUDE.md`](operators/CLAUDE.md).
+- `operators/`: one file per operator, `compose`, and what an operator's callback may be (`statefulCallback.ts`). Writing one is in [`operators/CLAUDE.md`](operators/CLAUDE.md).
 - `resolvers/`: the resolvers, grouped by what they do. Writing one is in [`resolvers/CLAUDE.md`](resolvers/CLAUDE.md).
 - `utils/`: what more than one folder uses, and nothing of the pipeline's own: arrays that aren't empty (`array.ts`), error messages and `ignoreError` (`error.ts`), and telling, opening and closing an iterator (`iterable.ts`).
 
@@ -64,7 +64,7 @@ Rules:
 - **Functional by default.** Prefer small composable functions and closures to classes, imperative state machines or a check added for one bug.
 - **Each thing is done in one place.** Before adding logic, check that no other layer already does it. Only the loop knows whether the source is sync or async: operators and resolvers never branch on it.
 - **The same thing has the same name.** `signal` is the user's `AbortSignal`, `source` only the pipeline's source, `iterator` that source opened, `generator` an operator that was started.
-- **A function that throws unless something holds is named `assertIs…` and typed as an assertion**: `assertIsSource(source): asserts source is ILanedSource`, not `checkSource(…): void`. One that gives the value back is named `as…`: `asCount`, `asWriteResult`.
+- **A function that throws unless something holds is named `assertIs…` and typed as an assertion**: `assertIsSource(source): asserts source is ILanedSource`, not `checkSource(…): void`. One that checks a value and gives it back is named `as…`: `asConcurrentCount`, `asWriteResult`. One that makes something else of what it is given is named `to…` (the maintainer, 2026-12-31: "we use as when we assert something and return it but to prefix is different it can transform the passed value"): `toStatefulCallback` makes a definition of a function.
 - **No inline empty functions.** Catch a rejection that has nowhere to go with `ignoreError` (`utils/error.ts`), not `() => {}`.
 
 ## Runtimes

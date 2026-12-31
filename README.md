@@ -273,6 +273,81 @@ await Laned([30, 10, 20], Laned.map(wait), {
 - **`"unordered"`** gives each item on as soon as it's ready, so no item waits for another. An error comes after the items that were ready before it. An operator then sees the items in the order they get to it. What it remembers is still shared, so a `take(2)` gives 2 items, the first two to get to it, and a callback's `index` counts all of them. So one that depends on the order, such as `dropLast` or `mapPairwise`, works on the items as they get to it. So do `batch` and `takeWhile`: a group has the items that arrived one after another, and `takeWhile` stops at the first item to fail that gets to it.
 - An options object kept in a variable needs `as const`, so that TypeScript reads `[3, "unordered"]` as a count and an order: `const options = { concurrent: [3, "unordered"] } as const`.
 
+### A callback that remembers
+
+A callback that remembers something between items, such as a running total, keeps it in the function. Once its operator is kept in a variable, every pipeline that uses it shares that memory:
+
+```ts
+const total = () => {
+  let sum = 0;
+  return (n: number) => (sum += n);
+};
+const runningTotal = Laned.map(total());
+
+await Laned([1, 2, 3], runningTotal).toArray();
+// => [1, 3, 6]
+await Laned([1, 2, 3], runningTotal).toArray();
+// => [7, 9, 12]
+```
+
+So an operator's callback can also be an object with an `init` function that returns the callback. Each `Laned(…)` calls `init` once, so the memory starts from the beginning in every pipeline:
+
+```ts
+const runningTotal = Laned.map({
+  init: () => {
+    let sum = 0;
+    return (n: number) => (sum += n);
+  },
+});
+
+await Laned([1, 2, 3], runningTotal).toArray();
+// => [1, 3, 6]
+await Laned([1, 2, 3], runningTotal).toArray();
+// => [1, 3, 6]
+```
+
+Every operator that takes a callback takes such an object: `map`, `filter`, `tap`, `flatMap`, `mapPairwise`, `takeWhile` and `batch`. Its type is `IStatefulCallback`, so a function of your own can return one for any pipeline to use:
+
+```ts
+import { Laned, type IStatefulCallback } from "@jenbuska/laned";
+
+// A mapper that gives what `reducer` has made of the items so far.
+function scan<T, TAcc>(
+  reducer: (acc: TAcc, item: T) => TAcc,
+  initial: TAcc,
+): IStatefulCallback<(item: T) => TAcc> {
+  return {
+    maxConcurrent: 1, // each answer needs the one before it
+    init: () => {
+      let acc = initial;
+      return (item) => (acc = reducer(acc, item));
+    },
+  };
+}
+
+await Laned([1, 2, 3], Laned.map(scan((sum, n) => sum + n, 0)), {
+  concurrent: 3,
+}).toArray();
+// => [1, 3, 6]
+```
+
+- **`init` runs when `Laned(…)` is called**, before anything is read, and what it throws is thrown there. An operator that is made and never used doesn't call it. It is called as the object's method, so one written `init() {…}` can read the object with `this`.
+- **`maxConcurrent` is the most calls of the callback that run at once**, whatever `concurrent` is, while the rest of the pipeline keeps its count: an integer from 1 to 50. Without it, a pipeline with a `concurrent` above 1 makes several of the callback's calls at once, and they share what `init` declared: change that in one go, never across an `await`, or say `maxConcurrent: 1`.
+- **One such object used in two operators has a memory in each**, since each operator calls `init` itself.
+- `takeWhile` and `batch` ask their predicate about one item at a time anyway, so `maxConcurrent` changes nothing there.
+- **The resolvers take a function, not such an object.** A resolver's callback is written where the pipeline is read, once, so calling `init` there yourself does the same: `.every(distinct().init())`, for a `distinct()` that returns one.
+
+A callback with nothing to remember can use the same object for its limit alone. Here four users are loaded at a time, and two saved:
+
+```ts
+await Laned(
+  ids,
+  Laned.map(loadUser),
+  Laned.map({ init: () => saveUser, maxConcurrent: 2 }),
+  { concurrent: 4 },
+).toArray();
+```
+
 ### Stopping with a signal
 
 ```ts
@@ -364,7 +439,7 @@ await doubled().first();
 
 Every one is a function on `Laned`: `Laned.map(mapper)`, `Laned.take(count)`.
 
-- A count that isn't a number from 0 up throws a `RangeError`, and a callback that isn't a function a `TypeError`, at once.
+- A count that isn't a number from 0 up throws a `RangeError`, and a callback that is neither a function nor an object with an `init` function ([A callback that remembers](#a-callback-that-remembers)) a `TypeError`, at once.
 - `flatMap`'s mapper must return an iterable or an iterator, sync or async, or a `Promise` of one: an array, a generator and an async generator all do. Every `Promise` on the way is awaited. A string or a plain value rejects with a `TypeError`.
 
 ## Resolvers

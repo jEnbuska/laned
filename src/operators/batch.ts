@@ -1,4 +1,8 @@
-import { assertIsCallback } from "./utils.ts";
+import {
+  toStatefulCallback,
+  type IStatefulCallback,
+  type LanedCallback,
+} from "./statefulCallback.ts";
 import type { ICreateOperator } from "../protocol.ts";
 import { isNonEmptyArray } from "../utils/array.ts";
 
@@ -14,9 +18,12 @@ import { isNonEmptyArray } from "../utils/array.ts";
  * to it in `"unordered"`.
  *
  * @param predicate Called with the group so far, the next item and that
- *   item's index, which counts from 0. It isn't called for the first item.
+ *   item's index, which counts from 0. It isn't called for the first item. Or a
+ *   definition, `{ init, maxConcurrent? }`, whose `init` returns that function
+ *   for each `Laned(…)`: see `IStatefulCallback`.
  * @returns An operator for `Laned(source, …operators)`.
- * @throws {TypeError} When `predicate` isn't a function.
+ * @throws {TypeError} When `predicate` is neither a function nor such a
+ *   definition.
  * @example
  * ```ts
  * await Laned([1, 2, 3], Laned.batch((group) => group.length < 2)).toArray();
@@ -31,14 +38,25 @@ import { isNonEmptyArray } from "../utils/array.ts";
  * ```
  */
 export function batch<T>(
+  predicate: IStatefulCallback<
+    (acc: [T, ...T[]], next: T, index: number) => boolean | Promise<boolean>
+  >, // a signature of its own, and the first: statefulCallback.ts says why
+): ICreateOperator<T, [T, ...T[]]>;
+export function batch<T>(
   predicate: (
     acc: [T, ...T[]],
     next: T,
     index: number,
   ) => boolean | Promise<boolean>,
+): ICreateOperator<T, [T, ...T[]]>;
+export function batch<T>(
+  predicate: LanedCallback<
+    (acc: [T, ...T[]], next: T, index: number) => boolean | Promise<boolean>
+  >,
 ): ICreateOperator<T, [T, ...T[]]> {
-  assertIsCallback("batch", "predicate", predicate);
+  const { init } = toStatefulCallback("batch", "predicate", predicate); // its maxConcurrent changes nothing: batch has one copy anyway
   return function initBatch() {
+    const callback = init();
     return {
       maxConcurrent: 1, // it holds the group, which one copy does alone: the predicate is asked about the group, so an item can't get to it before the one ahead of it is in its group
       run: async function* runBatch() {
@@ -52,7 +70,7 @@ export function batch<T>(
               group = [next];
               continue;
             }
-            if (await predicate(group, next, index)) {
+            if (await callback(group, next, index)) {
               group.push(next);
               continue;
             }

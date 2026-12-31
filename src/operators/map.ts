@@ -1,4 +1,8 @@
-import { assertIsCallback } from "./utils.ts";
+import {
+  toStatefulCallback,
+  type IStatefulCallback,
+  type LanedCallback,
+} from "./statefulCallback.ts";
 import type { ICreateOperator } from "../protocol.ts";
 
 /**
@@ -9,9 +13,12 @@ import type { ICreateOperator } from "../protocol.ts";
  * `concurrent`. If it rejects, or the mapper throws, the pipeline rejects
  * with that error.
  *
- * @param mapper Called with each item and its index, which counts from 0.
+ * @param mapper Called with each item and its index, which counts from 0. Or a
+ *   definition, `{ init, maxConcurrent? }`, whose `init` returns that function
+ *   for each `Laned(…)`: see `IStatefulCallback`.
  * @returns An operator for `Laned(source, …operators)`.
- * @throws {TypeError} When `mapper` isn't a function.
+ * @throws {TypeError} When `mapper` is neither a function nor such a
+ *   definition.
  * @example
  * ```ts
  * await Laned([1, 2, 3], Laned.map((n) => n * 2)).toArray();
@@ -24,16 +31,24 @@ import type { ICreateOperator } from "../protocol.ts";
  * ```
  */
 export function map<TIn, TOut>(
+  mapper: IStatefulCallback<(next: TIn, index: number) => TOut>, // a signature of its own, and the first: statefulCallback.ts says why
+): ICreateOperator<TIn, Awaited<TOut>>;
+export function map<TIn, TOut>(
   mapper: (next: TIn, index: number) => TOut,
+): ICreateOperator<TIn, Awaited<TOut>>;
+export function map<TIn, TOut>(
+  mapper: LanedCallback<(next: TIn, index: number) => TOut>,
 ): ICreateOperator<TIn, Awaited<TOut>> {
-  assertIsCallback("map", "mapper", mapper);
+  const { init, maxConcurrent } = toStatefulCallback("map", "mapper", mapper);
   return function initMap() {
+    const callback = init();
     let index = 0;
     return {
+      maxConcurrent,
       run: async function* runMap() {
         while (true) {
           const next = yield { type: "READ" };
-          yield { type: "WRITE", data: await mapper(next, index++) };
+          yield { type: "WRITE", data: await callback(next, index++) };
         }
       },
     };
