@@ -222,6 +222,58 @@ describe("compose.of", () => {
     expect(await Laned([1, 2, 3], doubled, firstTwo).toArray()).toEqual([2, 4]);
   });
 
+  test("alone, with no operator after it, it gives the items on unchanged", async () => {
+    const everything = compose(compose.of<number>());
+    expect(await Laned([1, 2, 3], everything).toArray()).toEqual([1, 2, 3]);
+  });
+
+  test("alone, it gives a Promise among the items on awaited, as a pipeline with no operators does", async () => {
+    const source = [later(1), 2];
+    expect(await Laned(source).toArray()).toEqual([1, 2]);
+    expect(await Laned(source, compose(compose.of())).toArray()).toEqual([
+      1, 2,
+    ]);
+  });
+
+  test("alone between other operators, it changes nothing", async () => {
+    const result = Laned(
+      [1, 2, 3],
+      double(),
+      compose(compose.of()),
+      ops.take(2),
+    );
+    expect(await result.toArray()).toEqual([2, 4]);
+  });
+
+  test("alone inside another composable, it changes nothing", async () => {
+    const doubled = compose(
+      compose.of<number>(),
+      compose(compose.of()),
+      double(),
+      compose(compose.of()),
+    );
+    expect(await Laned([1, 2, 3], doubled).toArray()).toEqual([2, 4, 6]);
+  });
+
+  test("alone, with a concurrent of 3 it changes nothing", async () => {
+    const result = Laned(
+      [30, 10, 20],
+      ops.map((ms) => later(ms, ms)),
+      compose(compose.of()),
+      { concurrent: 3 },
+    );
+    expect(await result.toArray()).toEqual([30, 10, 20]);
+  });
+
+  test("alone, it reads only what is asked for, and closes the source", async () => {
+    const { source, log } = tracked(range(Infinity));
+    const pipeline = Laned(source, compose(compose.of()), ops.take(2));
+    expect(log.reads).toBe(0);
+    expect(await pipeline.toArray()).toEqual([1, 2]);
+    expect(log.reads).toBe(2);
+    expect(log.closed).toBe(true);
+  });
+
   test("a compose with an operator in its place throws a TypeError", () => {
     expect(() => untypedCompose(double(), double())).toThrow(TypeError);
     expect(() => untypedCompose(double(), double())).toThrow(

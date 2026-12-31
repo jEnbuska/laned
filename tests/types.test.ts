@@ -375,17 +375,6 @@ describe("compose", () => {
     expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
   });
 
-  test("needs an operator", async () => {
-    // @ts-expect-error nothing to compose
-    const empty: ICreateOperator<number> = compose(compose.of<number>());
-    // @ts-expect-error nothing to compose
-    const idle: ICreateOperator<number> = compose(compose.of<number>());
-    // They still give the items on, as a pipeline with no operators does.
-    expect(
-      await Laned([1, 2], empty, idle, { concurrent: 2 }).toArray(),
-    ).toEqual([1, 2]);
-  });
-
   test("takes what compose.of says and gives what its last operator gives", () => {
     const block = compose(
       compose.of<string>(),
@@ -627,6 +616,56 @@ describe("compose.of", () => {
     });
   });
 
+  describe("alone, with no operator after it, it gives the items on", () => {
+    test("kept in a variable", async () => {
+      const everyUser = compose(compose.of<User>());
+      expectTypeOf(everyUser).toEqualTypeOf<ICreateOperator<User, User>>();
+      const result = Laned(users, everyUser);
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<User>>();
+      expect(await result.toArray()).toEqual(users);
+    });
+
+    test("inside a pipeline, with no type", async () => {
+      const result = Laned(users, compose(compose.of()));
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<User>>();
+      expect(await result.toArray()).toEqual(users);
+    });
+
+    test("between two operators of a pipeline, with no type", async () => {
+      const result = Laned(
+        [1, 22],
+        ops.map((n) => String(n)),
+        compose(compose.of()),
+        ops.map((text) => text.length),
+      );
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
+      expect(await result.toArray()).toEqual([1, 2]);
+    });
+
+    test("inside another composable, with no type", async () => {
+      const names = compose(
+        compose.of<User>(),
+        compose(compose.of()),
+        ops.map((user) => user.name),
+      );
+      expectTypeOf(names).toEqualTypeOf<ICreateOperator<User, string>>();
+      expect(await Laned(users, names).toArray()).toEqual(["Ada", "Bob"]);
+    });
+
+    test("twice in a pipeline, with a concurrent of 2", async () => {
+      const empty = compose(compose.of<number>());
+      const idle = compose(compose.of<number>());
+      const result = Laned([1, 2], empty, idle, { concurrent: 2 });
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
+      expect(await result.toArray()).toEqual([1, 2]);
+    });
+
+    test("kept in a variable with no type, it takes never", () => {
+      const untyped = compose(compose.of());
+      expectTypeOf(untyped).toEqualTypeOf<ICreateOperator<never, never>>();
+    });
+  });
+
   describe("with no type and nothing to take it from, the composable takes never", () => {
     test("with callbacks passed by name", () => {
       const untyped = compose(compose.of(), ops.map(toDouble), ops.map(String));
@@ -649,6 +688,16 @@ describe("compose.of", () => {
         // @ts-expect-error the first argument is compose.of<T>()
         compose(ops.map(toDouble), ops.map(String)),
       ).toThrow(TypeError);
+    });
+
+    test("a compose with nothing at all", () => {
+      // @ts-expect-error the first argument is compose.of<T>()
+      expect(() => compose()).toThrow(TypeError);
+    });
+
+    test("compose.of alone with a type that isn't the pipeline's items'", () => {
+      // @ts-expect-error the pipeline has users
+      Laned(users, compose(compose.of<string>()));
     });
 
     test("a compose without it, inside a pipeline", () => {

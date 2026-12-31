@@ -138,6 +138,7 @@ export interface ILanedCompose {
   <T0, T1, T2, T3>(of: Of<T0>, o1: Op<T0, T1>, o2: Op<T1, T2>, o3: Op<T2, T3>): Op<T0, T3>;
   <T0, T1, T2>(of: Of<T0>, o1: Op<T0, T1>, o2: Op<T1, T2>): Op<T0, T2>;
   <T0, T1>(of: Of<T0>, o1: Op<T0, T1>): Op<T0, T1>;
+  <T0>(of: Of<T0>): Op<T0, T0>;
   /**
    * Says what a composable takes. It is the first argument of every
    * `compose(…)`, and is there for its type alone: it is no operator, and a
