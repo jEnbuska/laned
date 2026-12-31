@@ -70,13 +70,14 @@ export interface ILaned {
 }
 
 // `compose(compose.of<T>(), …operators)`: it takes what `compose.of` says
-// (`T0`) and gives what its last operator gives. `T0` is read from the first
-// argument before any operator, so the first operator's callback gets its
-// argument's type like every other. The parameters name the items, not the
-// operators: a parameter that is a whole operator gives TypeScript nothing to
-// infer a callback's argument from, and lets operators that don't fit each
-// other through. An editor shows the documentation of the first signature for
-// every one of them.
+// (`T0`) and gives what its last operator gives, or `T0` when it has none
+// (the last signature). `T0` is read from the first argument before any
+// operator, so the first operator's callback gets its argument's type like
+// every other. The parameters name the items, not the operators: a parameter
+// that is a whole operator gives TypeScript nothing to infer a callback's
+// argument from, and lets operators that don't fit each other through. An
+// editor shows the documentation of the first signature for every one of
+// them.
 // prettier-ignore
 export interface ILanedCompose {
   /**
@@ -91,7 +92,9 @@ export interface ILanedCompose {
    * @param of `compose.of<T>()`: the type of the items it takes. Written
    *   inside a pipeline or another `compose`, `compose.of()` needs no type: it
    *   takes it from the items there.
-   * @param operators Up to 30 operators.
+   * @param operators Up to 30 operators, or none: `compose(compose.of<T>())`
+   *   gives its items on, so a composable can be written before its operators
+   *   are.
    * @returns An operator that reads `T` and gives what the last one gives.
    * @throws {TypeError} When the first argument isn't `compose.of<T>()`, or
    *   another one isn't an operator. The options go to

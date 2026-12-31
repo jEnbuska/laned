@@ -177,6 +177,8 @@ Its first argument is always `compose.of<T>()`, which says what it takes: here, 
 
 Written inside a pipeline, or inside another `compose`, it needs no type: `compose.of()` takes the type of the items there. Kept in a variable it needs one: without it the composable takes `never`.
 
+It can stand alone, while its operators aren't written yet: `compose(compose.of<string>())` is an operator that gives its items on.
+
 ```ts
 await Laned(
   [" tea ", " coffee "],
