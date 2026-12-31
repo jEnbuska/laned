@@ -162,7 +162,8 @@ Makes one operator of several, so that you can name a part of a pipeline and use
 import { Laned, ops, compose } from "@jenbuska/laned";
 
 const shortWords = compose(
-  ops.map((word: string) => word.trim()),
+  compose.of<string>(),
+  ops.map((word) => word.trim()),
   ops.filter((word) => word.length < 5),
 );
 
@@ -171,6 +172,10 @@ await Laned([" tea ", " coffee "], shortWords).toArray();
 await Laned(["milk ", "sugar"], shortWords).toArray();
 // => ["milk"]
 ```
+
+A composable kept in a variable has no pipeline to take its items' type from. `compose.of<T>()`, as its first operator, says it once, and every callback after it gets its types from there. It is typed as an operator that gives its items on, and it isn't run: a pipeline leaves it out, so it costs an item nothing.
+
+It is optional. Without it, the first callback's argument needs its type written out, as in `startingWith` below. It may stand wherever an operator may, alone too: `compose(compose.of<string>())` gives its items on, so a composable can be written before its operators are. Where the items' type is known already, as inside a pipeline, `compose.of()` needs no type; with nothing to take it from, it is `unknown`.
 
 It is a name for its operators and nothing more: a pipeline runs them as if they were written out in it. So it takes no options, and how many items are in work at once is the pipeline's `concurrent` (below).
 

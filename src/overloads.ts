@@ -66,7 +66,9 @@ export interface ILaned {
 // not the operators: a parameter that is a whole operator gives TypeScript
 // nothing to infer a callback's argument from, and lets operators that don't
 // fit each other through. An editor shows the documentation of the first
-// signature for every one of them.
+// signature for every one of them. `compose.of<T>()` is an operator from `T`
+// to `T` in the first parameter's place, so `T0` is read from it before the
+// operators after it, and their callbacks get their types from there.
 // prettier-ignore
 export interface ILanedCompose {
   /**
@@ -78,8 +80,9 @@ export interface ILanedCompose {
    * starts from the beginning in every pipeline, so a `take(3)` in it counts
    * anew each time.
    *
-   * @param operators Up to 30 operators. The first one's callback needs the
-   *   type of its argument written out: no source is there to infer it from.
+   * @param operators Up to 30 operators. No source is there to infer the
+   *   first one's items from: start with `compose.of<T>()` to say what they
+   *   are, or write the type of the first callback's argument out.
    * @returns An operator that reads what the first one reads and gives what the
    *   last one gives.
    * @throws {TypeError} When an argument isn't an operator. The options go to
@@ -87,7 +90,8 @@ export interface ILanedCompose {
    * @example
    * ```ts
    * const shortWords = compose(
-   *   ops.map((word: string) => word.trim()),
+   *   compose.of<string>(),
+   *   ops.map((word) => word.trim()),
    *   ops.filter((word) => word.length < 5),
    * );
    *
@@ -125,5 +129,38 @@ export interface ILanedCompose {
   <T0, T1, T2, T3>(o1: Op<T0, T1>, o2: Op<T1, T2>, o3: Op<T2, T3>): Op<T0, T3>;
   <T0, T1, T2>(o1: Op<T0, T1>, o2: Op<T1, T2>): Op<T0, T2>;
   <T0, T1>(o1: Op<T0, T1>): Op<T0, T1>;
+  /**
+   * Says what a composable takes, as its first operator, so that no callback
+   * in it needs a type on its argument.
+   *
+   * It is typed as an operator that gives its items on, and it isn't run: a
+   * pipeline leaves it out, so it costs an item nothing. It is optional, and
+   * may stand wherever an operator may, alone too: `compose(compose.of<T>())`
+   * gives its items on.
+   *
+   * @typeParam T The type of the items. Where that is known already, as in a
+   *   pipeline or after another operator, it needs none: `compose.of()` takes
+   *   it from there. With nothing to take it from, it is `unknown`.
+   * @returns An operator from `T` to `T`, which a pipeline leaves out.
+   * @example
+   * ```ts
+   * type User = { name: string; active: boolean };
+   *
+   * const activeNames = compose(
+   *   compose.of<User>(),
+   *   ops.filter((user) => user.active),
+   *   ops.map((user) => user.name),
+   * );
+   *
+   * await Laned(
+   *   [
+   *     { name: "Ada", active: true },
+   *     { name: "Bob", active: false },
+   *   ],
+   *   activeNames,
+   * ).toArray();
+   * // => ["Ada"]
+   * ```
+   */
   of<T>(): Op<T, T>;
 }

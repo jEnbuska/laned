@@ -29,6 +29,7 @@ function toComposed(operators: ICreateOperator<any>[]): ICreateOperator<any> {
  * the last one gives. It is a name for them, and nothing else: a pipeline
  * runs it as its operators written out, so it has no options. How many items
  * are in work at once, and in which order, is the pipeline's `concurrent`.
+ * `compose.of<T>()`, as its first operator, says what it takes.
  */
 export const compose: ILanedCompose = Object.assign(
   function compose(...operators: ICreateOperator<any>[]): ICreateOperator<any> {
