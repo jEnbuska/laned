@@ -19,7 +19,7 @@ describe.each(["unordered", "many-per-step"] as const)(
   (order) => {
     test("an item that is ready in a block doesn't wait for the source", async () => {
       const log: string[] = [];
-      await Laned(slowly([1, 2, 3], 40, log), compose(take(5)), {
+      await Laned(slowly([1, 2, 3], 40, log), compose(compose.of(), take(5)), {
         concurrent: [3, order],
       }).forEach((item) => log.push(`out ${item}`));
       expect(log).toEqual([
@@ -38,7 +38,7 @@ describe.each(["unordered", "many-per-step"] as const)(
         [1, 2, 3],
         take(40),
         ops.tap((item) => log.push(`into the block ${item}`)),
-        compose(take(5)),
+        compose(compose.of(), take(5)),
         { concurrent: 2 },
       ).forEach((item) => log.push(`out ${item}`));
       // The pipeline's 2 runners bring 1 and 2. They are out before 3 is,
@@ -57,9 +57,9 @@ describe.each(["unordered", "many-per-step"] as const)(
       const log: string[] = [];
       await Laned(
         slowly([1, 2, 3], 40, log),
-        compose(take(5)),
+        compose(compose.of(), take(5)),
         ops.tap((item) => log.push(`between ${item}`)),
-        compose(take(5)),
+        compose(compose.of(), take(5)),
         { concurrent: 2 },
       ).forEach((item) => log.push(`out ${item}`));
       expect(log).toEqual(
@@ -76,7 +76,7 @@ describe.each(["unordered", "many-per-step"] as const)(
         });
       const pipeline = Laned(
         [1, 2],
-        compose(step("first"), step("second"), step("third")),
+        compose(compose.of(), step("first"), step("second"), step("third")),
         { concurrent: [2, order] },
       );
       await pipeline.next();
@@ -101,7 +101,7 @@ describe.each(["unordered", "many-per-step"] as const)(
         }
       })();
       expect(
-        await Laned(slow, compose(take(5)), {
+        await Laned(slow, compose(compose.of(), take(5)), {
           concurrent: [2, order],
         }).first(),
       ).toBe(1);
@@ -116,7 +116,7 @@ describe.each(["unordered", "many-per-step"] as const)(
       })();
       const result = await Laned(
         failing,
-        compose(take(1)),
+        compose(compose.of(), take(1)),
         ops.take(1),
         // Still busy when the read fails.
         ops.batch(() => true),
@@ -148,7 +148,7 @@ describe.each(["unordered", "many-per-step"] as const)(
         throw error;
       })();
       await expect(
-        Laned(failing, compose(take(200)), {
+        Laned(failing, compose(compose.of(), take(200)), {
           concurrent: [2, order],
         }).toArray(),
       ).rejects.toBe(error);

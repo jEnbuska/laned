@@ -174,6 +174,7 @@ describe("the state starts again for each Laned(…)", () => {
 
   test("a compose kept in a variable starts from the beginning", async () => {
     const totalsOnce = compose(
+      compose.of<number>(),
       ops.map(scan((sum: number, n: number) => sum + n, 0)),
       ops.filter(distinct()),
     );

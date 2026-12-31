@@ -32,7 +32,10 @@ describe("large datasets", () => {
   test("fifty thousand items through a concurrent block", async () => {
     const result = await Laned(
       naturals(50_000),
-      compose(ops.map((n) => Promise.resolve(n))),
+      compose(
+        compose.of(),
+        ops.map((n) => Promise.resolve(n)),
+      ),
       { concurrent: [10, "unordered"] },
     ).sumBy((n) => n);
     expect(result).toBe((50_000 * 50_001) / 2);
