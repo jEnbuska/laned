@@ -1,6 +1,6 @@
 // The pipeline the playground shows as code, and how it is run: with the real
 // `Laned`, and every callback wrapped so that its calls are written down.
-import { Laned, ops } from "@jenbuska/laned";
+import { Laned } from "@jenbuska/laned";
 import { sleep, type Fn, type FnKind } from "./functions";
 
 export type OperatorName =
