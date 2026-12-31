@@ -13,12 +13,13 @@
 // becomes the items': `tap(console.log)` made them `any`, and
 // `filter(Boolean)` `unknown`. With it the items' type comes from the
 // pipeline alone. Where nothing gives one, as for an operator kept in a
-// variable, that signature takes no callback at all (`WhenItemsAreKnown`),
-// so the one after it reads the type from the callback, as before. Without
-// that, `filter(isTruthy)` kept in a variable, with a generic `isTruthy`,
-// is an operator for `unknown` and no longer one for any items. A type
-// guard's signature needs no such twin. An assertion's in `tap` does: any
-// function fits `asserts next is R`, so no function gets past it.
+// variable, that signature's callback is a `never`, which no callback fits
+// (`unknown extends T ? never : …`, written out in each: there is no type
+// for it), so the one after it reads the type from the callback, as before.
+// Without that, `filter(isTruthy)` kept in a variable, with a generic
+// `isTruthy`, is an operator for `unknown` and no longer one for any items.
+// A type guard's signature needs no such twin. An assertion's in `tap`
+// does: any function fits `asserts next is R`, so no function gets past it.
 import { assertIsCallback } from "./utils.ts";
 import { assertIsConcurrentCount } from "../protocol.ts";
 
@@ -76,8 +77,6 @@ export type IStatefulCallback<Cb extends (...args: any[]) => any> = {
 export type LanedCallback<Cb extends (...args: any[]) => any> =
   | Cb
   | IStatefulCallback<Cb>;
-
-export type WhenItemsAreKnown<T, Cb> = unknown extends T ? never : Cb; // nothing is a `never`, so where no pipeline gave `T` the call goes on to the next signature
 
 /**
  * Reads an operator's callback, a function or a definition, as a definition.

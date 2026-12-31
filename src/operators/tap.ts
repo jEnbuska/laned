@@ -2,7 +2,6 @@ import {
   toStatefulCallback,
   type IStatefulCallback,
   type LanedCallback,
-  type WhenItemsAreKnown,
 } from "./statefulCallback.ts";
 import type { ICreateOperator } from "../protocol.ts";
 
@@ -54,10 +53,9 @@ import type { ICreateOperator } from "../protocol.ts";
  * ```
  */
 export function tap<T, R extends T>(
-  callback: WhenItemsAreKnown<
-    T,
-    IStatefulCallback<(next: NoInfer<T>, index: number) => asserts next is R>
-  >, // a signature of its own, the first, and before the same without NoInfer: statefulCallback.ts says why
+  callback: unknown extends T
+    ? never
+    : IStatefulCallback<(next: NoInfer<T>, index: number) => asserts next is R>, // a signature of its own, and the first; `never` where no pipeline gives T, so that call goes on to the same signature without NoInfer: statefulCallback.ts says why
 ): ICreateOperator<T, R>;
 export function tap<T, R extends T>(
   callback: IStatefulCallback<(next: T, index: number) => asserts next is R>,
@@ -66,10 +64,9 @@ export function tap<T>(
   callback: IStatefulCallback<(next: T, index: number) => unknown>,
 ): ICreateOperator<T>;
 export function tap<T, R extends T>(
-  callback: WhenItemsAreKnown<
-    T,
-    (next: NoInfer<T>, index: number) => asserts next is R
-  >,
+  callback: unknown extends T
+    ? never
+    : (next: NoInfer<T>, index: number) => asserts next is R,
 ): ICreateOperator<T, R>;
 export function tap<T, R extends T>(
   callback: (next: T, index: number) => asserts next is R,

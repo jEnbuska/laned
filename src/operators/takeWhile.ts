@@ -2,7 +2,6 @@ import {
   toStatefulCallback,
   type IStatefulCallback,
   type LanedCallback,
-  type WhenItemsAreKnown,
 } from "./statefulCallback.ts";
 import type { ICreateOperator } from "../protocol.ts";
 
@@ -33,12 +32,11 @@ export function takeWhile<T, R extends T>(
   predicate: IStatefulCallback<(next: T, index: number) => next is R>, // a signature of its own, and the first: statefulCallback.ts says why
 ): ICreateOperator<T, R>;
 export function takeWhile<T>(
-  predicate: WhenItemsAreKnown<
-    T,
-    IStatefulCallback<
-      (next: NoInfer<T>, index: number) => boolean | Promise<boolean>
-    >
-  >, // before the same without NoInfer: statefulCallback.ts says why
+  predicate: unknown extends T
+    ? never
+    : IStatefulCallback<
+        (next: NoInfer<T>, index: number) => boolean | Promise<boolean>
+      >, // `never` where no pipeline gives T, so that call goes on to the same signature without NoInfer: statefulCallback.ts says why
 ): ICreateOperator<T>;
 export function takeWhile<T>(
   predicate: IStatefulCallback<
@@ -49,10 +47,9 @@ export function takeWhile<T, R extends T>(
   predicate: (next: T, index: number) => next is R,
 ): ICreateOperator<T, R>;
 export function takeWhile<T>(
-  predicate: WhenItemsAreKnown<
-    T,
-    (next: NoInfer<T>, index: number) => boolean | Promise<boolean>
-  >,
+  predicate: unknown extends T
+    ? never
+    : (next: NoInfer<T>, index: number) => boolean | Promise<boolean>,
 ): ICreateOperator<T>;
 export function takeWhile<T>(
   predicate: (next: T, index: number) => boolean | Promise<boolean>,
