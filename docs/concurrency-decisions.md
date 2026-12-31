@@ -1735,6 +1735,74 @@ await Laned([" tea ", " coffee "], shortWords, ops.take(1)).toArray();
 - **The decisions above keep the code they were written with**: where decisions 1 to 49, the traces and the examples below say `Laned.map(…)` or `Laned.compose(…)`, read `ops.map(…)` and `compose(…)`.
 - **What it contradicts:** nothing about how a pipeline runs. It replaces where the operators are reached from in every decision before it, and the `Laned.utils` that the helpers of a callback were to go under (`src/operators/CLAUDE.md`, "Adding an operator") has no `Laned` to hang from as the operators did: where the helpers live is [#26](https://github.com/jEnbuska/laned/issues/26)'s question.
 
+### 51. `…While` looks for the first item its predicate is falsy for, and `…Until` for the first it is truthy for
+
+Decided 2026-12-31, in this repository ([#36](https://github.com/jEnbuska/laned/issues/36)), which adds `takeUntil`, `dropWhile` and `dropUntil` beside `takeWhile`. The maintainer, on `takeUntil`: "I think that might be useful though it might confuse users which one to use takeWhile or takeUntil." Asked what `dropUntil((n) => n >= 5)` gives over `[1, 2, 5, 1, 3]`, where the Planning session had written `[5, 1, 3]`: "Why does not dropUntil((n) => n >= 5) return 1,3 ?" So the item that matches is dropped too, and one rule holds for the four:
+
+- **`…While(predicate)` looks for the first item the predicate is falsy for.** That item goes to the rest: `takeWhile` stops before it, and `dropWhile` starts with it.
+- **`…Until(predicate)` looks for the first item the predicate is truthy for.** That item goes to the first part: `takeUntil` ends with it, and `dropUntil` drops it too.
+
+Each over a source that shows what it keeps:
+
+```ts
+await Laned(
+  [1, 1, 1, 2],
+  ops.takeWhile((n) => n === 1),
+).toArray();
+// => [1, 1, 1]
+await Laned(
+  [1, 1, 1, 2, 3],
+  ops.takeUntil((n) => n === 2),
+).toArray();
+// => [1, 1, 1, 2]
+await Laned(
+  [1, 2, 2, 2],
+  ops.dropWhile((n) => n === 1),
+).toArray();
+// => [2, 2, 2]
+await Laned(
+  [1, 2, 3, 3, 3],
+  ops.dropUntil((n) => n === 2),
+).toArray();
+// => [3, 3, 3]
+```
+
+With one predicate `takeWhile` and `dropWhile` split the source in two with nothing lost, and so do `takeUntil` and `dropUntil`: over `[5, 6, 1, 7]` with `(n) => n >= 5` they give `[5, 6]` and `[1, 7]`, and `[5]` and `[6, 1, 7]`. `takeUntil(predicate)` is not `takeWhile(predicate)` and one item more: the two predicates say opposite things. Shown the ticket's two tables, of the four with one predicate over five sources, the maintainer: "Now it's clear. I think it's a good idea to have good documentation and JSDocs for each of these operators and point them to the correct operator if needed".
+
+Measured over `[1, 2, 5, 1, 3]`, the source of the maintainer's question, with one item at a time: what is read, what the predicate is asked and what the next operator is given. `takeUntil` beside what gave the same items before it, a `takeWhile` whose predicate remembers that the item before matched:
+
+```text
+takeUntil((n) => n >= 5): [1, 2, 5]      a takeWhile that remembers: [1, 2, 5]
+  read 1, asked 1: false, given 1          read 1, asked 1: true, given 1
+  read 2, asked 2: false, given 2          read 2, asked 2: true, given 2
+  read 5, asked 5: true, given 5           read 5, asked 5: true, given 5
+  the source is closed                     read 1, asked 1: false   <- one item more than it gives
+                                           the source is closed
+```
+
+`dropWhile` beside a `filter` whose predicate remembers that the dropping has ended, and `dropUntil`:
+
+```text
+dropWhile((n) => n < 5): [5, 1, 3]       a filter that remembers: [5, 1, 3]       dropUntil((n) => n >= 5): [1, 3]
+  read 1, asked 1: true                    read 1, asked 1: false                   read 1, asked 1: false
+  read 2, asked 2: true                    read 2, asked 2: false                   read 2, asked 2: false
+  read 5, asked 5: false, given 5          read 5, asked 5: true, given 5           read 5, asked 5: true   <- dropped too
+  read 1, given 1                          read 1, asked 1: true, given 1           read 1, given 1
+  read 3, given 3                          read 3, asked 3: true, given 3           read 3, given 3
+  the source ends                          the source ends                          the source ends
+```
+
+- **`takeUntil` writes the item that matches, then returns before its next `READ`**, as `take` does after its last item, so nothing past that item is read for it. On a source that waits for its next event, the `takeWhile` that remembers waits for that event before it finishes.
+- **`dropWhile` and `dropUntil` ask their predicate about no item after the one that ends the dropping**, where the `filter` asks about every item to the end: three calls for five items, and five.
+- **`dropUntil` is `dropWhile` with the predicate turned around, followed by `drop(1)`.** It has a name of its own so that the four make one table.
+- **They are built as `takeWhile` is**: `maxConcurrent: 1`, since each stops or starts at one item, which one copy sees alone (decisions 19 and 21); a predicate that gets the item and its index, is awaited, and may be a definition, whose `maxConcurrent` changes nothing (decision 48). Each has the four signatures of an operator that gives its items on as they are, and none for a type guard: `takeUntil` gives the items its predicate is falsy for and one it is truthy for, and the two `drop…` ones give items the predicate was never asked about, so no answer of it says what the items are.
+- **With a `concurrent` above 1** the logs above are the same when the operator is the pipeline's only one, measured with `{ concurrent: 3 }`. After an operator that takes uneven times, "many-per-step" and "one-per-step" give what one item at a time gives, since they give every operator the items in the source's order. In "unordered" each works on the items as they get to it: with the third item the first to arrive, `takeUntil((n) => n === 3)` gave `[3]`, and `dropWhile((n) => n !== 3)` gave all six items of `[1, 2, 3, 4, 5, 6]`, 3 first. What is read ahead before an operator that stops is as before `take`: over an endless source, after a `map` that takes 5 ms, `takeUntil((n) => n >= 3)` had read 3 items with one item at a time, 4 in "one-per-step" and 5 in "many-per-step" and "unordered", each with a `concurrent` of 3, and `take(3)` the same.
+- **The names start with `drop`, not `skip`**: the maintainer asked "or should it be called dropWhile drop... etc?", and laned has `drop` and `dropLast`, as the native Iterator helper is `drop`.
+- **The JSDoc of each of the four names the operator a reader may have wanted instead**, with one simple `@example`: the four above. The maintainer: "I think the examples could be more simple in JSDocs. Example with source : [1,1,1,2]", and then, since `dropUntil((n) => n === 2)` gives `[]` over that one, "empty array return does not tell much", and after trying one source for the four: "Or depending on the case to clearly show what is kept". So each has a source of its own, the ones the maintainer wrote, and no example here gives an empty array or the whole source. Neither does the README's table, where the four are compared over one source, `[1, 2, 5, 1, 3]`, each with the predicate that cuts it at the `5` (the maintainer, 2026-12-31, asked whether it should lose its rows that gave `[]` or the whole source: "Change it too"). The ticket's two tables, with the rows where nothing or everything matches, are in the tests.
+- **They are three more exports of `src/ops.ts`** (decision 50, which counted eleven there): `ops.takeUntil`, `ops.dropWhile` and `ops.dropUntil`.
+- **What it contradicts:** nothing. `takeWhile` does what it did, and only its JSDoc changed. The protocol has no new message or field, and nothing in `src/pipeline` or `src/runners` knows of the three.
+- **The tests:** the rows of both tables in `tests/operators.test.ts`, what is read and closed in `tests/runner.test.ts`, the orders in `tests/orders.test.ts`, a definition in `tests/statefulCallback.test.ts`, and the types in `tests/types.test.ts`.
+
 ## Open
 
 - **Done by decisions 34, 36 and 39.** From decision 21: `createOnePerStepRunner` and `createUnorderedRunner` (`startOnePerStep` and `startUnordered` then) haven't got `give()` or the rule that a copy that is done ends its step, so in "one-per-step" and "unordered" the runners still end while the reader holds an item. An `init` that throws now does so at the first read, and the source stays open then: no operator of the library throws there any more.

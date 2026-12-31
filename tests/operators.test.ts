@@ -75,6 +75,294 @@ describe.each(sources)(
       expect(await result.toArray()).toEqual([1, 2]);
     });
 
+    describe("takeUntil gives items up to and including the first one its predicate is truthy for", () => {
+      test("(n) => n < 5 over [1, 2, 5, 1, 3] gives [1]", async () => {
+        const result = pipe(
+          [1, 2, 5, 1, 3],
+          ops.takeUntil((n: number) => n < 5),
+        );
+        expect(await result.toArray()).toEqual([1]);
+      });
+
+      test("(n) => n < 5 over [5, 6, 1, 7] gives [5, 6, 1]", async () => {
+        const result = pipe(
+          [5, 6, 1, 7],
+          ops.takeUntil((n: number) => n < 5),
+        );
+        expect(await result.toArray()).toEqual([5, 6, 1]);
+      });
+
+      test("(n) => n < 5 over [1, 2, 3], which are all under 5, gives [1]", async () => {
+        const result = pipe(
+          [1, 2, 3],
+          ops.takeUntil((n: number) => n < 5),
+        );
+        expect(await result.toArray()).toEqual([1]);
+      });
+
+      test("(n) => n < 5 over [5, 6, 7], none of which is under 5, gives every item", async () => {
+        const result = pipe(
+          [5, 6, 7],
+          ops.takeUntil((n: number) => n < 5),
+        );
+        expect(await result.toArray()).toEqual([5, 6, 7]);
+      });
+
+      test("(n) => n < 5 over an empty source gives nothing", async () => {
+        const result = pipe(
+          [],
+          ops.takeUntil((n: number) => n < 5),
+        );
+        expect(await result.toArray()).toEqual([]);
+      });
+
+      test("(n) => n >= 5 over [1, 2, 5, 1, 3] gives [1, 2, 5]", async () => {
+        const result = pipe(
+          [1, 2, 5, 1, 3],
+          ops.takeUntil((n: number) => n >= 5),
+        );
+        expect(await result.toArray()).toEqual([1, 2, 5]);
+      });
+
+      test("(n) => n >= 5 over [5, 6, 1, 7] gives [5]", async () => {
+        const result = pipe(
+          [5, 6, 1, 7],
+          ops.takeUntil((n: number) => n >= 5),
+        );
+        expect(await result.toArray()).toEqual([5]);
+      });
+
+      test("(n) => n >= 5 over [1, 2, 3], none of which is 5 or more, gives every item", async () => {
+        const result = pipe(
+          [1, 2, 3],
+          ops.takeUntil((n: number) => n >= 5),
+        );
+        expect(await result.toArray()).toEqual([1, 2, 3]);
+      });
+
+      test("(n) => n >= 5 over [5, 6, 7], which are all 5 or more, gives [5]", async () => {
+        const result = pipe(
+          [5, 6, 7],
+          ops.takeUntil((n: number) => n >= 5),
+        );
+        expect(await result.toArray()).toEqual([5]);
+      });
+
+      test("(n) => n >= 5 over an empty source gives nothing", async () => {
+        const result = pipe(
+          [],
+          ops.takeUntil((n: number) => n >= 5),
+        );
+        expect(await result.toArray()).toEqual([]);
+      });
+
+      test("its predicate gets each item's index, which counts from 0", async () => {
+        const result = pipe(
+          [7, 8, 9, 10],
+          ops.takeUntil((_n: number, index: number) => index === 2),
+        );
+        expect(await result.toArray()).toEqual([7, 8, 9]);
+      });
+    });
+
+    describe("dropWhile drops items until its predicate is falsy for one, and gives that item and the rest", () => {
+      test("(n) => n < 5 over [1, 2, 5, 1, 3] gives [5, 1, 3]", async () => {
+        const result = pipe(
+          [1, 2, 5, 1, 3],
+          ops.dropWhile((n: number) => n < 5),
+        );
+        expect(await result.toArray()).toEqual([5, 1, 3]);
+      });
+
+      test("(n) => n < 5 over [5, 6, 1, 7] gives every item", async () => {
+        const result = pipe(
+          [5, 6, 1, 7],
+          ops.dropWhile((n: number) => n < 5),
+        );
+        expect(await result.toArray()).toEqual([5, 6, 1, 7]);
+      });
+
+      test("(n) => n < 5 over [1, 2, 3], which are all under 5, gives nothing", async () => {
+        const result = pipe(
+          [1, 2, 3],
+          ops.dropWhile((n: number) => n < 5),
+        );
+        expect(await result.toArray()).toEqual([]);
+      });
+
+      test("(n) => n < 5 over [5, 6, 7], none of which is under 5, gives every item", async () => {
+        const result = pipe(
+          [5, 6, 7],
+          ops.dropWhile((n: number) => n < 5),
+        );
+        expect(await result.toArray()).toEqual([5, 6, 7]);
+      });
+
+      test("(n) => n < 5 over an empty source gives nothing", async () => {
+        const result = pipe(
+          [],
+          ops.dropWhile((n: number) => n < 5),
+        );
+        expect(await result.toArray()).toEqual([]);
+      });
+
+      test("(n) => n >= 5 over [1, 2, 5, 1, 3] gives every item", async () => {
+        const result = pipe(
+          [1, 2, 5, 1, 3],
+          ops.dropWhile((n: number) => n >= 5),
+        );
+        expect(await result.toArray()).toEqual([1, 2, 5, 1, 3]);
+      });
+
+      test("(n) => n >= 5 over [5, 6, 1, 7] gives [1, 7]", async () => {
+        const result = pipe(
+          [5, 6, 1, 7],
+          ops.dropWhile((n: number) => n >= 5),
+        );
+        expect(await result.toArray()).toEqual([1, 7]);
+      });
+
+      test("(n) => n >= 5 over [1, 2, 3], none of which is 5 or more, gives every item", async () => {
+        const result = pipe(
+          [1, 2, 3],
+          ops.dropWhile((n: number) => n >= 5),
+        );
+        expect(await result.toArray()).toEqual([1, 2, 3]);
+      });
+
+      test("(n) => n >= 5 over [5, 6, 7], which are all 5 or more, gives nothing", async () => {
+        const result = pipe(
+          [5, 6, 7],
+          ops.dropWhile((n: number) => n >= 5),
+        );
+        expect(await result.toArray()).toEqual([]);
+      });
+
+      test("(n) => n >= 5 over an empty source gives nothing", async () => {
+        const result = pipe(
+          [],
+          ops.dropWhile((n: number) => n >= 5),
+        );
+        expect(await result.toArray()).toEqual([]);
+      });
+
+      test("its predicate is called for no item after the first one it keeps", async () => {
+        const calls: [number, number][] = [];
+        const result = pipe(
+          [1, 2, 5, 1, 3],
+          ops.dropWhile((n: number, index: number) => {
+            calls.push([n, index]);
+            return n < 5;
+          }),
+        );
+        expect(await result.toArray()).toEqual([5, 1, 3]);
+        expect(calls).toEqual([
+          [1, 0],
+          [2, 1],
+          [5, 2],
+        ]);
+      });
+    });
+
+    describe("dropUntil drops items up to and including the first one its predicate is truthy for", () => {
+      test("(n) => n < 5 over [1, 2, 5, 1, 3] gives [2, 5, 1, 3]", async () => {
+        const result = pipe(
+          [1, 2, 5, 1, 3],
+          ops.dropUntil((n: number) => n < 5),
+        );
+        expect(await result.toArray()).toEqual([2, 5, 1, 3]);
+      });
+
+      test("(n) => n < 5 over [5, 6, 1, 7] gives [7]", async () => {
+        const result = pipe(
+          [5, 6, 1, 7],
+          ops.dropUntil((n: number) => n < 5),
+        );
+        expect(await result.toArray()).toEqual([7]);
+      });
+
+      test("(n) => n < 5 over [1, 2, 3], which are all under 5, gives [2, 3]", async () => {
+        const result = pipe(
+          [1, 2, 3],
+          ops.dropUntil((n: number) => n < 5),
+        );
+        expect(await result.toArray()).toEqual([2, 3]);
+      });
+
+      test("(n) => n < 5 over [5, 6, 7], none of which is under 5, gives nothing", async () => {
+        const result = pipe(
+          [5, 6, 7],
+          ops.dropUntil((n: number) => n < 5),
+        );
+        expect(await result.toArray()).toEqual([]);
+      });
+
+      test("(n) => n < 5 over an empty source gives nothing", async () => {
+        const result = pipe(
+          [],
+          ops.dropUntil((n: number) => n < 5),
+        );
+        expect(await result.toArray()).toEqual([]);
+      });
+
+      test("(n) => n >= 5 over [1, 2, 5, 1, 3] gives [1, 3]", async () => {
+        const result = pipe(
+          [1, 2, 5, 1, 3],
+          ops.dropUntil((n: number) => n >= 5),
+        );
+        expect(await result.toArray()).toEqual([1, 3]);
+      });
+
+      test("(n) => n >= 5 over [5, 6, 1, 7] gives [6, 1, 7]", async () => {
+        const result = pipe(
+          [5, 6, 1, 7],
+          ops.dropUntil((n: number) => n >= 5),
+        );
+        expect(await result.toArray()).toEqual([6, 1, 7]);
+      });
+
+      test("(n) => n >= 5 over [1, 2, 3], none of which is 5 or more, gives nothing", async () => {
+        const result = pipe(
+          [1, 2, 3],
+          ops.dropUntil((n: number) => n >= 5),
+        );
+        expect(await result.toArray()).toEqual([]);
+      });
+
+      test("(n) => n >= 5 over [5, 6, 7], which are all 5 or more, gives [6, 7]", async () => {
+        const result = pipe(
+          [5, 6, 7],
+          ops.dropUntil((n: number) => n >= 5),
+        );
+        expect(await result.toArray()).toEqual([6, 7]);
+      });
+
+      test("(n) => n >= 5 over an empty source gives nothing", async () => {
+        const result = pipe(
+          [],
+          ops.dropUntil((n: number) => n >= 5),
+        );
+        expect(await result.toArray()).toEqual([]);
+      });
+
+      test("its predicate is called for no item after the first one that matches", async () => {
+        const calls: [number, number][] = [];
+        const result = pipe(
+          [1, 2, 5, 1, 3],
+          ops.dropUntil((n: number, index: number) => {
+            calls.push([n, index]);
+            return n >= 5;
+          }),
+        );
+        expect(await result.toArray()).toEqual([1, 3]);
+        expect(calls).toEqual([
+          [1, 0],
+          [2, 1],
+          [5, 2],
+        ]);
+      });
+    });
+
     test.each([
       [2, [3, 4, 5, 6]],
       [0, numbers],
@@ -255,6 +543,9 @@ describe.each(sources)(
         ops.tap(never),
         ops.flatMap(never),
         ops.takeWhile(never),
+        ops.takeUntil(never),
+        ops.dropWhile(never),
+        ops.dropUntil(never),
         ops.mapPairwise(never),
         ops.batch(never),
         ops.flat(),
@@ -358,6 +649,30 @@ describe("a Promise an operator's callback gives is awaited", () => {
     expect(await groups.toArray()).toEqual([[1, 2], [3]]);
   });
 
+  test("takeUntil: its predicate's answer", async () => {
+    const result = Laned(
+      [1, 2, 3],
+      ops.takeUntil((n) => later(n >= 2)),
+    );
+    expect(await result.toArray()).toEqual([1, 2]); // a Promise that isn't awaited is truthy, and would end it at 1
+  });
+
+  test("dropWhile: its predicate's answer", async () => {
+    const result = Laned(
+      [1, 2, 3],
+      ops.dropWhile((n) => later(n < 2)),
+    );
+    expect(await result.toArray()).toEqual([2, 3]); // a Promise that isn't awaited is truthy, and would drop them all
+  });
+
+  test("dropUntil: its predicate's answer", async () => {
+    const result = Laned(
+      [1, 2, 3],
+      ops.dropUntil((n) => later(n >= 2)),
+    );
+    expect(await result.toArray()).toEqual([3]); // a Promise that isn't awaited is truthy, and would end the dropping at 1
+  });
+
   test("takeWhile and batch ask about one item at a time, whatever the concurrent", async () => {
     for (const order of ["one-per-step", "unordered"] as const) {
       // How many of a predicate's calls run at once.
@@ -441,6 +756,30 @@ describe("an operator's arguments", () => {
       expect(() => create("no")).toThrow(`${name}(`);
     },
   );
+
+  test("takeUntil throws a TypeError at once for a predicate that is neither a function nor a definition", () => {
+    const create = () => ops.takeUntil("no" as any);
+    expect(create).toThrow(TypeError);
+    expect(create).toThrow(
+      'takeUntil(predicate): predicate must be a function, but got "no"',
+    );
+  });
+
+  test("dropWhile throws a TypeError at once for a predicate that is neither a function nor a definition", () => {
+    const create = () => ops.dropWhile("no" as any);
+    expect(create).toThrow(TypeError);
+    expect(create).toThrow(
+      'dropWhile(predicate): predicate must be a function, but got "no"',
+    );
+  });
+
+  test("dropUntil throws a TypeError at once for a predicate that is neither a function nor a definition", () => {
+    const create = () => ops.dropUntil("no" as any);
+    expect(create).toThrow(TypeError);
+    expect(create).toThrow(
+      'dropUntil(predicate): predicate must be a function, but got "no"',
+    );
+  });
 
   const refuse = () => {
     throw new RangeError("refused");

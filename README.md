@@ -151,7 +151,7 @@ await Laned(
 - One item is awaited at a time, in the source's order, unless `{ concurrent }` says otherwise (below).
 - A `Promise` among the source's items is awaited too. So is one that the mapper of `flatMap` returns, one among the items it gives, and one in an array that `flat` flattens.
 - A value that isn't a `Promise` goes on at once.
-- The predicates of `takeWhile` and `batch` are awaited too. Each is asked about one item at a time, whatever `{ concurrent }` says.
+- The predicates of `takeWhile`, `takeUntil`, `dropWhile`, `dropUntil` and `batch` are awaited too. Each is asked about one item at a time, whatever `{ concurrent }` says.
 - The resolvers' callbacks are not awaited either, and one that returns a `Promise` is a type error.
 
 ### `compose(…operators)`
@@ -218,7 +218,7 @@ await Laned(
 // => ["0: 30", "1: 10", "2: 5"]
 ```
 
-`batch` and `takeWhile` need more than that: their items one at a time. `batch` asks its predicate about the group so far, and `takeWhile` stops at the first item to fail, so an item can't get to them before the one ahead of it is done. So only one of each runs, whatever the count and the order (below), in a composed operator too, while the operators around them work on several items:
+`batch` and `takeWhile` need more than that: their items one at a time. `batch` asks its predicate about the group so far, and `takeWhile` stops at the first item to fail, so an item can't get to them before the one ahead of it is done. `takeUntil`, `dropWhile` and `dropUntil` are as `takeWhile` is: each stops or starts at one item. So only one of each runs, whatever the count and the order (below), in a composed operator too, while the operators around them work on several items:
 
 ```ts
 await Laned(
@@ -272,7 +272,7 @@ await Laned([30, 10, 20], ops.map(wait), {
 
 - **`"many-per-step"`** gives every operator the items in the source's order.
 - **`"one-per-step"`** gives every operator the items in order, as `"many-per-step"` does, and each of them one at a time. It works on as many items as there are operators that wait for something, so one slow operator alone gets no faster, and a count above the number of operators changes nothing. A lower one makes it fewer.
-- **`"unordered"`** gives each item on as soon as it's ready, so no item waits for another. An error comes after the items that were ready before it. An operator then sees the items in the order they get to it. What it remembers is still shared, so a `take(2)` gives 2 items, the first two to get to it, and a callback's `index` counts all of them. So one that depends on the order, such as `dropLast` or `mapPairwise`, works on the items as they get to it. So do `batch` and `takeWhile`: a group has the items that arrived one after another, and `takeWhile` stops at the first item to fail that gets to it.
+- **`"unordered"`** gives each item on as soon as it's ready, so no item waits for another. An error comes after the items that were ready before it. An operator then sees the items in the order they get to it. What it remembers is still shared, so a `take(2)` gives 2 items, the first two to get to it, and a callback's `index` counts all of them. So one that depends on the order, such as `dropLast` or `mapPairwise`, works on the items as they get to it. So do `batch` and `takeWhile`: a group has the items that arrived one after another, and `takeWhile` stops at the first item to fail that gets to it. `takeUntil`, `dropWhile` and `dropUntil` likewise stop or start at the first such item that gets to them.
 - An options object kept in a variable needs `as const`, so that TypeScript reads `[3, "unordered"]` as a count and an order: `const options = { concurrent: [3, "unordered"] } as const`.
 
 ### A callback that remembers
@@ -308,7 +308,7 @@ await Laned([1, 2, 3], runningTotal).toArray();
 // => [1, 3, 6]
 ```
 
-Every operator that takes a callback takes such an object: `map`, `filter`, `tap`, `flatMap`, `mapPairwise`, `takeWhile` and `batch`. Its type is `IStatefulCallback`, so a function of your own can return one for any pipeline to use:
+Every operator that takes a callback takes such an object: `map`, `filter`, `tap`, `flatMap`, `mapPairwise`, `takeWhile`, `takeUntil`, `dropWhile`, `dropUntil` and `batch`. Its type is `IStatefulCallback`, so a function of your own can return one for any pipeline to use:
 
 ```ts
 import { Laned, ops, type IStatefulCallback } from "@jenbuska/laned";
@@ -336,7 +336,7 @@ await Laned([1, 2, 3], ops.map(scan((sum, n) => sum + n, 0)), {
 - **`init` runs when `Laned(…)` is called**, before anything is read, and what it throws is thrown there. An operator that is made and never used doesn't call it. It is called as the object's method, so one written `init() {…}` can read the object with `this`.
 - **`maxConcurrent` is the most calls of the callback that run at once**, whatever `concurrent` is, while the rest of the pipeline keeps its count: an integer from 1 to 50. Without it, a pipeline with a `concurrent` above 1 makes several of the callback's calls at once, and they share what `init` declared: change that in one go, never across an `await`, or say `maxConcurrent: 1`.
 - **One such object used in two operators has a memory in each**, since each operator calls `init` itself.
-- `takeWhile` and `batch` ask their predicate about one item at a time anyway, so `maxConcurrent` changes nothing there.
+- `takeWhile`, `takeUntil`, `dropWhile`, `dropUntil` and `batch` ask their predicate about one item at a time anyway, so `maxConcurrent` changes nothing there.
 - **The resolvers take a function, not such an object.** A resolver's callback is written where the pipeline is read, once, so calling `init` there yourself does the same: `.every(distinct().init())`, for a `distinct()` that returns one.
 
 A callback with nothing to remember can use the same object for its limit alone. Here four users are loaded at a time, and two saved:
@@ -430,8 +430,11 @@ await doubled().first();
 | `filter(predicate)`    | the items `predicate(item, index)` is truthy for; a type guard narrows the type     | `filter((n) => n > 1)` over `[1, 2]` gives `2`                       |
 | `tap(callback)`        | every item unchanged, after `callback(item, index)`; an assertion narrows the type  | `tap(console.log)`                                                   |
 | `take(count)`          | the first `count` items, then closes the source                                     | `take(2)` over `[1, 2, 3]` gives `1, 2`                              |
-| `takeWhile(predicate)` | items until `predicate(item, index)` is falsy, then closes the source               | `takeWhile((n) => n < 3)` over `[1, 2, 3, 1]` gives `1, 2`           |
+| `takeWhile(predicate)` | the items before the first one `predicate(item, index)` is falsy for                | `takeWhile((n) => n < 3)` over `[1, 2, 3, 1]` gives `1, 2`           |
+| `takeUntil(predicate)` | the items up to and including the first one `predicate(item, index)` is truthy for  | `takeUntil((n) => n === 3)` over `[1, 2, 3, 1]` gives `1, 2, 3`      |
 | `drop(count)`          | every item after the first `count`                                                  | `drop(1)` over `[1, 2, 3]` gives `2, 3`                              |
+| `dropWhile(predicate)` | the first item `predicate(item, index)` is falsy for, and every item after it       | `dropWhile((n) => n < 3)` over `[1, 2, 3, 1]` gives `3, 1`           |
+| `dropUntil(predicate)` | every item after the first one `predicate(item, index)` is truthy for               | `dropUntil((n) => n === 3)` over `[1, 2, 3, 1]` gives `1`            |
 | `dropLast(count)`      | every item but the last `count`; it holds `count` items back                        | `dropLast(1)` over `[1, 2, 3]` gives `1, 2`                          |
 | `flat(depth?)`         | the items of each item that is an array, `depth` levels deep (1 by default)         | `flat()` over `[[1, 2], [3, [4]]]` gives `1, 2, 3, [4]`              |
 | `flatMap(mapper)`      | each item of the iterable or iterator, sync or async, `mapper(item, index)` returns | `flatMap((n) => [n, n * 10])` over `[1, 2]` gives `1, 10, 2, 20`     |
@@ -444,6 +447,44 @@ Every one but `compose` is a function of `ops`, which is imported beside `Laned`
 - A type guard in `filter` and an assertion function in `tap` narrow the items' type for the operators after them: `tap(assertIsString)` gives strings on, and rejects the pipeline with what `assertIsString` throws for an item that is none. An `async` callback can't be an assertion function, and an `asserts item` with no type narrows nothing.
 - A count that isn't a number from 0 up throws a `RangeError`, and a callback that is neither a function nor an object with an `init` function ([A callback that remembers](#a-callback-that-remembers)) a `TypeError`, at once.
 - `flatMap`'s mapper must return an iterable or an iterator, sync or async, or a `Promise` of one: an array, a generator and an async generator all do. Every `Promise` on the way is awaited. A string or a plain value rejects with a `TypeError`.
+
+### `takeWhile`, `takeUntil`, `dropWhile` or `dropUntil`
+
+Each of the four cuts the pipeline in two at one item, which its predicate picks: the `take…` ones give the first part and close the source, and the `drop…` ones give the rest. The end of the name says which item that is, and which part it belongs to:
+
+- **`…While(predicate)` looks for the first item the predicate is falsy for.** That item belongs to the rest: `takeWhile` stops before it, and `dropWhile` starts with it.
+- **`…Until(predicate)` looks for the first item the predicate is truthy for.** That item belongs to the first part: `takeUntil` ends with it, and `dropUntil` drops it too.
+
+All four over `[1, 2, 5, 1, 3]`, cut at the `5`:
+
+| Operator                   | Gives       | The `5`                        |
+| -------------------------- | ----------- | ------------------------------ |
+| `takeWhile((n) => n < 5)`  | `[1, 2]`    | not given: it stops before it  |
+| `takeUntil((n) => n >= 5)` | `[1, 2, 5]` | the last item given            |
+| `dropWhile((n) => n < 5)`  | `[5, 1, 3]` | the first item given           |
+| `dropUntil((n) => n >= 5)` | `[1, 3]`    | dropped, with the items before |
+
+- **A pair with the same ending splits the source with nothing lost**: what `takeWhile(predicate)` gives and what `dropWhile(predicate)` gives are the whole source, as `[1, 2]` and `[5, 1, 3]` are above, and so are `takeUntil(predicate)`'s and `dropUntil(predicate)`'s.
+- **`takeUntil(predicate)` is not `takeWhile(predicate)` plus one item**: the two predicates say opposite things. `takeWhile`'s says which items to keep, and `takeUntil`'s which item is the last. For `takeWhile`'s items and the one that ended it, turn the predicate around:
+
+  ```ts
+  await Laned(
+    [1, 2, 5, 1, 3],
+    ops.takeWhile((n) => n < 5),
+  ).toArray();
+  // => [1, 2]
+  await Laned(
+    [1, 2, 5, 1, 3],
+    ops.takeUntil((n) => n >= 5),
+  ).toArray();
+  // => [1, 2, 5]
+  ```
+
+  With `takeWhile`'s own predicate, `takeUntil((n) => n < 5)` ends at the very first item, and gives `[1]`.
+
+- **When no item ends or starts it**, the predicate is asked about every item: `takeWhile` and `takeUntil` give them all, and `dropWhile` and `dropUntil` give none.
+- **`takeUntil` finishes at the item that ends it, without reading another**, as `take` does, so a source that waits for its next item, such as lines read up to an `END` line, doesn't hold it up. `takeWhile` has to read the item that ends it.
+- **`dropWhile` and `dropUntil` stop asking their predicate at that item**: every item after it is given, also one the predicate would have picked. To drop such items wherever they are, use `filter`.
 
 ## Resolvers
 

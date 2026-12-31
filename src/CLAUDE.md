@@ -47,7 +47,7 @@ Claude Code loads a folder's `CLAUDE.md` when it reads a file there. Read the fo
 Rules:
 
 - Operators are lazy: nothing runs until the pipeline is read. An operator that has to hold items back, such as `dropLast`, says so in its JSDoc.
-- Stopping early (`take`, `takeWhile`, `first`, `find`, `some`, `every`, an error, an abort) closes the source: its generator's `finally` blocks run.
+- Stopping early (`take`, `takeWhile`, `takeUntil`, `first`, `find`, `some`, `every`, an error, an abort) closes the source: its generator's `finally` blocks run.
 - Errors thrown by a callback or a source, and rejections of a `Promise` either gives, reach the caller from the resolver, and no rejection is left unhandled.
 - Invalid arguments throw a `RangeError` or `TypeError` with a message that names the method and the value. An operator checks its arguments in its outer function, so they throw where they are written. A check of what the types already forbid belongs there and on `Laned`'s own arguments (`assertIsSource`, `assertIsOperator`, `assertIsAbortSignal`), and nowhere inside `createPipeline` or the runner (the maintainer, 2026-12-21: "The type error on operators are ok", "but not in createPipeline").
 
