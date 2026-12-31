@@ -7,7 +7,11 @@ import {
   LANED_ORDERS,
 } from "../types.ts";
 import { describe } from "../utils/error.ts";
-import { assertIsOperator, type ICreateOperator } from "../protocol.ts";
+import {
+  asConcurrentCount,
+  assertIsOperator,
+  type ICreateOperator,
+} from "../protocol.ts";
 import { isIterator } from "../utils/iterable.ts";
 
 export type SplitLanedOptions = {
@@ -89,23 +93,6 @@ function asCountAndOrder(
   const concurrent = asConcurrentCount(given, "{ concurrent }: the count");
   if (concurrent > 1) return { concurrent, order: order ?? "many-per-step" };
   return { concurrent, order: "one-per-step" }; // whatever order was given: with one item at a time every order gives the same
-}
-
-const MAX_CONCURRENT = 50;
-
-/**
- * Validates a count of things that run at once, the `concurrent` option or
- * an operator's `maxConcurrent`: an integer from 1 to 50. Anything else, a
- * fraction or a string included, throws a `RangeError` that starts with
- * `name`.
- */
-export function asConcurrentCount(count: number, name: string): number {
-  if (!Number.isInteger(count) || count < 1 || count > MAX_CONCURRENT) {
-    throw new RangeError(
-      `${name} must be an integer from 1 to ${MAX_CONCURRENT}, but got ${describe(count)}`,
-    );
-  }
-  return count;
 }
 
 function unpackComposed(

@@ -94,6 +94,36 @@ export function assertIsOperator(
   );
 }
 
+const MAX_CONCURRENT = 50;
+
+/**
+ * Throws unless `count` is a count of things that run at once: an integer
+ * from 1 to 50. It is the range of an operator's `maxConcurrent`, and of
+ * what is limited by it: a callback's own `maxConcurrent` and the
+ * pipeline's `concurrent`. Anything else, a fraction or a string included,
+ * is a `RangeError` that starts with `name`.
+ */
+export function assertIsConcurrentCount(
+  count: unknown,
+  name: string,
+): asserts count is number {
+  const isValid =
+    typeof count === "number" &&
+    Number.isInteger(count) &&
+    count >= 1 &&
+    count <= MAX_CONCURRENT;
+  if (isValid) return;
+  throw new RangeError(
+    `${name} must be an integer from 1 to ${MAX_CONCURRENT}, but got ${describe(count)}`,
+  );
+}
+
+/** Gives `count` back once `assertIsConcurrentCount` has let it through. */
+export function asConcurrentCount(count: number, name: string): number {
+  assertIsConcurrentCount(count, name);
+  return count;
+}
+
 /**
  * What to say of a message that isn't one of the protocol's, or of a bare
  * `yield`. The text only: the error is made where it is thrown, so its
