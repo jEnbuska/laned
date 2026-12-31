@@ -52,7 +52,7 @@ describe("the orders that keep the source's order", () => {
   describe("items that take different times", () => {
     test("concurrent 3 in many-per-step gives them in the source's order, in a `compose` and outside one", async () => {
       const source = [30, 5, 20, 1, 10];
-      const block = compose(compose.of<number>(), waitOperator());
+      const block = compose(waitOperator());
       const inBlock = Laned(source, block, {
         concurrent: [3, "many-per-step"],
       });
@@ -65,7 +65,7 @@ describe("the orders that keep the source's order", () => {
 
     test("concurrent 3 in one-per-step gives them in the source's order, in a `compose` and outside one", async () => {
       const source = [30, 5, 20, 1, 10];
-      const block = compose(compose.of<number>(), waitOperator());
+      const block = compose(waitOperator());
       const inBlock = Laned(source, block, {
         concurrent: [3, "one-per-step"],
       });
@@ -285,10 +285,7 @@ describe("the orders that keep the source's order", () => {
       const { source, log } = tracked(range(Infinity));
       const result = Laned(
         source,
-        compose(
-          compose.of(),
-          ops.map((n) => later(n, 5)),
-        ),
+        compose(ops.map((n) => later(n, 5))),
         ops.take(2),
         { concurrent: [3, "many-per-step"] },
       );
@@ -301,10 +298,7 @@ describe("the orders that keep the source's order", () => {
       const { source, log } = tracked(range(Infinity));
       const result = Laned(
         source,
-        compose(
-          compose.of(),
-          ops.map((n) => later(n, 5)),
-        ),
+        compose(ops.map((n) => later(n, 5))),
         ops.take(2),
         { concurrent: [3, "one-per-step"] },
       );
@@ -349,7 +343,6 @@ describe("the orders that keep the source's order", () => {
   describe("an operator that holds its items to the end of the source", () => {
     const gatherOperator = () =>
       compose(
-        compose.of<number>(),
         ops.map((n: number) => n),
         gathered<number>(),
       );
@@ -380,8 +373,8 @@ describe("the orders that keep the source's order", () => {
   describe("a `compose` in a `compose`", () => {
     test("concurrent 3 in many-per-step works in itself, with a Promise, and from the beginning each time", async () => {
       const source = [12, 3, 8, 1];
-      const inner = compose(compose.of<number>(), waitOperator());
-      const outer = compose(compose.of<number>(), inner, waitOperator());
+      const inner = compose(waitOperator());
+      const outer = compose(inner, waitOperator());
       const first = Laned(source, outer, {
         concurrent: [3, "many-per-step"],
       });
@@ -390,7 +383,7 @@ describe("the orders that keep the source's order", () => {
         concurrent: [3, "many-per-step"],
       });
       expect(await again.toArray()).toEqual(source);
-      const resolved = compose(compose.of<number>(), ops.map(wait));
+      const resolved = compose(ops.map(wait));
       const withPromise = Laned(source, resolved, {
         concurrent: [3, "many-per-step"],
       });
@@ -399,8 +392,8 @@ describe("the orders that keep the source's order", () => {
 
     test("concurrent 3 in one-per-step works in itself, with a Promise, and from the beginning each time", async () => {
       const source = [12, 3, 8, 1];
-      const inner = compose(compose.of<number>(), waitOperator());
-      const outer = compose(compose.of<number>(), inner, waitOperator());
+      const inner = compose(waitOperator());
+      const outer = compose(inner, waitOperator());
       const first = Laned(source, outer, {
         concurrent: [3, "one-per-step"],
       });
@@ -409,7 +402,7 @@ describe("the orders that keep the source's order", () => {
         concurrent: [3, "one-per-step"],
       });
       expect(await again.toArray()).toEqual(source);
-      const resolved = compose(compose.of<number>(), ops.map(wait));
+      const resolved = compose(ops.map(wait));
       const withPromise = Laned(source, resolved, {
         concurrent: [3, "one-per-step"],
       });
@@ -720,7 +713,6 @@ describe("the orders where nothing overtakes", () => {
   describe("an awaited filter after a filter, between two operators that take uneven times", () => {
     const twoFilters = () =>
       compose(
-        compose.of<number>(),
         ops.filter((n: number) => n !== 2),
         ops.filter((n) => later(n % 3 !== 0, 9 - n)),
       );
@@ -1221,8 +1213,7 @@ describe("two blocks in a pipeline that keeps the source's order", () => {
   const source = Array.from({ length: 15 }, (_, n) => n);
   const unevenOperator = (by: number) =>
     ops.map((n: number) => later(n, (n * by) % 9));
-  const block = () =>
-    compose(compose.of<number>(), unevenOperator(5), unevenOperator(2));
+  const block = () => compose(unevenOperator(5), unevenOperator(2));
 
   test("concurrent 2 in many-per-step keeps the items and their order", async () => {
     const result = Laned(source, unevenOperator(7), block(), block(), {
@@ -1270,7 +1261,6 @@ describe('order: "unordered"', () => {
         ops.map((n: number) => later(n, (n * by) % 9));
       const innerBlock = () =>
         compose(
-          compose.of<number>(),
           unevenOperator(5),
           ops.map((n) => later(n, (n * 2) % 7)),
         );
@@ -1294,7 +1284,6 @@ describe("a block whose last operator gives a Promise", () => {
   const source = Array.from({ length: 12 }, (_, n) => n);
   const block = () =>
     compose(
-      compose.of<number>(),
       ops.map((n: number) => later(n, (n * 5) % 7)), // What the block gives is awaited in it, before it gives it on.
       ops.map((n) => later(n, (n * 3) % 8)),
     );
@@ -1476,10 +1465,7 @@ describe("batch and takeWhile need their items one at a time", () => {
     });
 
     test("concurrent 3 in many-per-step runs it in a `compose` as outside one", async () => {
-      const inCompose = compose(
-        compose.of<number>(),
-        compose(compose.of(), inPairs()),
-      );
+      const inCompose = compose(compose(inPairs()));
       const alone = Laned(source, unevenOperator(), inPairs());
       const expected = await alone.toArray();
       for (const operator of [inPairs(), inCompose]) {
@@ -1491,10 +1477,7 @@ describe("batch and takeWhile need their items one at a time", () => {
     });
 
     test("concurrent 3 in unordered runs it on the items as they arrive, in a `compose` too", async () => {
-      const inCompose = compose(
-        compose.of<number>(),
-        compose(compose.of(), inPairs()),
-      );
+      const inCompose = compose(compose(inPairs()));
       for (const operator of [inPairs(), inCompose]) {
         const result = Laned(source, unevenOperator(), operator, {
           concurrent: [3, "unordered"],
@@ -1643,10 +1626,7 @@ describe("batch and takeWhile need their items one at a time", () => {
     });
 
     test("concurrent 3 in many-per-step runs it in a `compose` as outside one", async () => {
-      const inCompose = compose(
-        compose.of<number>(),
-        compose(compose.of(), upToFive()),
-      );
+      const inCompose = compose(compose(upToFive()));
       const alone = Laned(source, unevenOperator(), upToFive());
       const expected = await alone.toArray();
       for (const operator of [upToFive(), inCompose]) {
@@ -1658,10 +1638,7 @@ describe("batch and takeWhile need their items one at a time", () => {
     });
 
     test("concurrent 3 in unordered runs it on the items as they arrive, in a `compose` too", async () => {
-      const inCompose = compose(
-        compose.of<number>(),
-        compose(compose.of(), upToFive()),
-      );
+      const inCompose = compose(compose(upToFive()));
       for (const operator of [upToFive(), inCompose]) {
         const result = Laned(source, unevenOperator(), operator, {
           concurrent: [3, "unordered"],

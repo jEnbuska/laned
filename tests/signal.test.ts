@@ -153,14 +153,10 @@ describe("async work", () => {
     test("an abort interrupts a block that never settles, with concurrent 2 in unordered", async () => {
       const controller = new AbortController();
       setTimeout(() => controller.abort("enough"), 5);
-      const pipeline = Laned(
-        [1, 2, 3],
-        compose(compose.of(), ops.map(neverSettles)),
-        {
-          signal: controller.signal,
-          concurrent: [2, "unordered"],
-        },
-      );
+      const pipeline = Laned([1, 2, 3], compose(ops.map(neverSettles)), {
+        signal: controller.signal,
+        concurrent: [2, "unordered"],
+      });
       await expect(pipeline.toArray()).rejects.toBe("enough");
     });
 
@@ -229,7 +225,7 @@ describe("async work", () => {
         Laned([1], lateRejectingOperator, soonAbortingOptions()).toArray(),
       ).rejects.toBe("enough");
       await expect(
-        Laned([1, 2], compose(compose.of(), lateRejectingOperator), {
+        Laned([1, 2], compose(lateRejectingOperator), {
           ...soonAbortingOptions(),
           concurrent: [2, "unordered"],
         }).toArray(),
@@ -663,17 +659,10 @@ describe("async work", () => {
   test("stops a concurrent block", async () => {
     const controller = new AbortController();
     const { source, log } = tracked(range(Infinity));
-    const result = Laned(
-      source,
-      compose(
-        compose.of(),
-        ops.map((n) => later(n, 10)),
-      ),
-      {
-        signal: controller.signal,
-        concurrent: [2, "unordered"],
-      },
-    ).consume();
+    const result = Laned(source, compose(ops.map((n) => later(n, 10))), {
+      signal: controller.signal,
+      concurrent: [2, "unordered"],
+    }).consume();
     setTimeout(() => controller.abort(), 35);
     const error = await result.catch((reason: unknown) => reason);
     expect(error).toBe(controller.signal.reason);
@@ -707,14 +696,10 @@ describe("async work", () => {
       const controller = new AbortController();
       const { source, log } = tracked(range(Infinity));
       const { firstStep, secondStep, calls, settled } = slowStepOperators();
-      const result = Laned(
-        source,
-        untypedCompose(compose.of<number>(), firstStep, secondStep),
-        {
-          signal: controller.signal,
-          concurrent: 2,
-        },
-      ).toArray();
+      const result = Laned(source, untypedCompose(firstStep, secondStep), {
+        signal: controller.signal,
+        concurrent: 2,
+      }).toArray();
       setTimeout(() => controller.abort(), 5);
       const error = await result.catch((reason: unknown) => reason);
       expect(error).toBe(controller.signal.reason);
@@ -730,10 +715,7 @@ describe("async work", () => {
       const { firstStep, secondStep, calls, settled } = slowStepOperators();
       const result = Laned(
         source,
-        untypedCompose(
-          compose.of<number>(),
-          untypedCompose(compose.of<number>(), firstStep, secondStep),
-        ),
+        untypedCompose(untypedCompose(firstStep, secondStep)),
         {
           signal: controller.signal,
           concurrent: 2,

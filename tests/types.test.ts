@@ -211,7 +211,7 @@ describe("operators", () => {
     expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
     // The last one's too, for the pipeline's items and for a composed one.
     expectTypeOf(Laned([1], load)).toEqualTypeOf<ILanedPipeline<string>>();
-    const block = compose(compose.of<number>(), load);
+    const block = compose(load);
     expectTypeOf(block).toEqualTypeOf<ICreateOperator<number, string>>();
     expectTypeOf(Laned([1], block, { concurrent: 2 })).toEqualTypeOf<
       ILanedPipeline<string>
@@ -299,7 +299,6 @@ describe("the exports: Laned, ops and compose", () => {
 
   test("compose is an export of its own, and not an operator of ops", async () => {
     const doubleTwice = compose(
-      compose.of<number>(),
       ops.map((n: number) => n * 2),
       ops.map((n) => n * 2),
     );
@@ -350,7 +349,6 @@ describe("compose", () => {
       ["a", "b"],
       ops.map((url) => url.trim()),
       compose(
-        compose.of(),
         ops.map((url) => load(url)),
         ops.filter((response) => response.ok),
         ops.map((response) => response.size),
@@ -362,22 +360,25 @@ describe("compose", () => {
   });
 
   test("a block of operators that give no Promise keeps its types", () => {
-    const result = Laned(
-      [1],
-      compose(
-        compose.of(),
-        ops.map((n) => String(n)),
-      ),
-      {
-        concurrent: 2,
-      },
-    );
+    const result = Laned([1], compose(ops.map((n) => String(n))), {
+      concurrent: 2,
+    });
     expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
   });
 
-  test("takes what compose.of says and gives what its last operator gives", () => {
+  test("needs an operator", async () => {
+    // @ts-expect-error nothing to compose
+    const empty: ICreateOperator<number> = compose();
+    // @ts-expect-error nothing to compose
+    const idle: ICreateOperator<number> = compose();
+    // They still give the items on, as a pipeline with no operators does.
+    expect(
+      await Laned([1, 2], empty, idle, { concurrent: 2 }).toArray(),
+    ).toEqual([1, 2]);
+  });
+
+  test("takes what its first operator takes and gives what its last one gives", () => {
     const block = compose(
-      compose.of<string>(),
       ops.map(load),
       ops.map((response) => response.size),
     );
@@ -391,7 +392,6 @@ describe("compose", () => {
 
   test("takes no options: they are the pipeline's", () => {
     const block = compose(
-      compose.of<number>(),
       ops.map((n: number) => String(n)),
       ops.map((text) => text.length > 1),
     );
@@ -399,9 +399,9 @@ describe("compose", () => {
     const toText = ops.map((n: number) => String(n));
     expect(() =>
       // @ts-expect-error `concurrent` is the pipeline's
-      compose(compose.of<number>(), toText, { concurrent: 2 }),
+      compose(toText, { concurrent: 2 }),
     ).toThrow("it takes only operators");
-    Laned([1], compose(compose.of(), toText), {
+    Laned([1], compose(toText), {
       concurrent: [2, "unordered"],
       signal,
     });
@@ -411,11 +411,7 @@ describe("compose", () => {
     const nested = Laned(
       ["a"],
       compose(
-        compose.of(),
-        compose(
-          compose.of(),
-          ops.map((url) => load(url)),
-        ),
+        compose(ops.map((url) => load(url))),
         ops.map((response) => response.size),
       ),
       { concurrent: 3 },
@@ -423,10 +419,7 @@ describe("compose", () => {
     expectTypeOf(nested).toEqualTypeOf<ILanedPipeline<number>>();
     const resolved = Laned(
       ["a"],
-      compose(
-        compose.of(),
-        ops.map((url) => load(url)),
-      ),
+      compose(ops.map((url) => load(url))),
       ops.map((response) => response.size),
       { concurrent: 2 },
     );
@@ -438,7 +431,6 @@ describe("compose", () => {
     const result = Laned(
       ["a", 1],
       compose(
-        compose.of(),
         ops.filter(isText),
         ops.filter(async (text) => text.length > 0),
       ),
@@ -450,7 +442,7 @@ describe("compose", () => {
   test("operators that don't fit each other are rejected", () => {
     const toText = ops.map((n: number) => String(n));
     // @ts-expect-error the operator before gives strings
-    compose(compose.of<number>(), toText, toText);
+    compose(toText, toText);
   });
 });
 
@@ -463,7 +455,7 @@ describe("compose.of", () => {
   const toDouble = (n: number) => n * 2;
   const getName = (item: { name: string }) => item.name;
 
-  describe("kept in a variable, it says what the composable takes", () => {
+  describe("first in a composable kept in a variable, it says what the composable takes", () => {
     test("inline callbacks get its type", async () => {
       const activeNames = compose(
         compose.of<User>(),
@@ -477,7 +469,7 @@ describe("compose.of", () => {
       expect(await result.toArray()).toEqual(["Ada"]);
     });
 
-    test("an operator with no callback comes first", async () => {
+    test("an operator with no callback comes right after it", async () => {
       const firstActiveNames = compose(
         compose.of<User>(),
         ops.take(3),
@@ -502,7 +494,7 @@ describe("compose.of", () => {
       expect(await Laned([1, 2], doubledText).toArray()).toEqual(["2", "4"]);
     });
 
-    test("the first callback, written inline, takes more than it says", async () => {
+    test("the callback after it, written inline, takes more than it says", async () => {
       const names = compose(
         compose.of<User>(),
         ops.map((item: { name: string }) => item.name),
@@ -511,13 +503,13 @@ describe("compose.of", () => {
       expect(await Laned(users, names).toArray()).toEqual(["Ada", "Bob"]);
     });
 
-    test("the first callback, passed by name, takes more than it says", async () => {
+    test("the callback after it, passed by name, takes more than it says", async () => {
       const names = compose(compose.of<User>(), ops.map(getName));
       expectTypeOf(names).toEqualTypeOf<ICreateOperator<User, string>>();
       expect(await Laned(users, names).toArray()).toEqual(["Ada", "Bob"]);
     });
 
-    test("the first callback, passed by name, takes any", async () => {
+    test("the callback after it, passed by name, takes any", async () => {
       const texts = compose(compose.of<number>(), ops.map(String));
       expectTypeOf(texts).toEqualTypeOf<ICreateOperator<number, string>>();
       expect(await Laned([1, 2], texts).toArray()).toEqual(["1", "2"]);
@@ -541,19 +533,10 @@ describe("compose.of", () => {
       expectTypeOf(same).toEqualTypeOf<ICreateOperator<User, User>>();
       expect(await Laned(users, same).toArray()).toEqual(users);
     });
-
-    test("the first operator needs more than it says: the composable takes what that needs", async () => {
-      const activity = compose(
-        compose.of<{ name: string }>(),
-        ops.map((user: User) => user.active),
-      );
-      expectTypeOf(activity).toEqualTypeOf<ICreateOperator<User, boolean>>();
-      expect(await Laned(users, activity).toArray()).toEqual([true, false]);
-    });
   });
 
-  describe("with no type, it takes the type of the items where the composable is written", () => {
-    test("as the first operator of a pipeline", async () => {
+  describe("with no type, it takes the type of the items where it is written", () => {
+    test("first in a composable that is the first operator of a pipeline", async () => {
       const result = Laned(
         users,
         compose(
@@ -567,7 +550,7 @@ describe("compose.of", () => {
       expect(await result.toArray()).toEqual(["Ada"]);
     });
 
-    test("in the middle of a pipeline, after a map", async () => {
+    test("first in a composable in the middle of a pipeline, after a map", async () => {
       const result = Laned(
         [1, 2],
         ops.map((n) => ({ name: String(n), active: n > 1 })),
@@ -582,7 +565,7 @@ describe("compose.of", () => {
       expect(await result.toArray()).toEqual([1]);
     });
 
-    test("inside another composable", async () => {
+    test("first in a composable inside another composable", async () => {
       const nameLengths = compose(
         compose.of<User>(),
         ops.filter((user) => user.active),
@@ -597,7 +580,7 @@ describe("compose.of", () => {
       expect(await Laned(users, nameLengths).toArray()).toEqual([4]);
     });
 
-    test("in a pipeline, with callbacks passed by name", async () => {
+    test("first in a composable in a pipeline, with callbacks passed by name", async () => {
       const result = Laned(
         [1, 2],
         compose(compose.of(), ops.map(toDouble), ops.map(String)),
@@ -606,7 +589,7 @@ describe("compose.of", () => {
       expect(await result.toArray()).toEqual(["2", "4"]);
     });
 
-    test("in a variable that has the operator's type", async () => {
+    test("first in a composable that goes into a variable with the operator's type", async () => {
       const activeNames: ICreateOperator<User, string> = compose(
         compose.of(),
         ops.filter((user) => user.active),
@@ -614,10 +597,37 @@ describe("compose.of", () => {
       );
       expect(await Laned(users, activeNames).toArray()).toEqual(["Ada"]);
     });
+
+    test("as the first operator of a pipeline", async () => {
+      const result = Laned(
+        users,
+        compose.of(),
+        ops.map((user) => user.name),
+      );
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+      expect(await result.toArray()).toEqual(["Ada", "Bob"]);
+    });
+
+    test("between two operators of a pipeline", async () => {
+      const result = Laned(
+        users,
+        ops.filter((user) => user.active),
+        compose.of(),
+        ops.map((user) => user.name),
+      );
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<string>>();
+      expect(await result.toArray()).toEqual(["Ada"]);
+    });
   });
 
-  describe("alone, with no operator after it, it gives the items on", () => {
-    test("kept in a variable", async () => {
+  describe("alone, it is an operator that gives the items on", () => {
+    test("by itself it is an operator from its type to its type", () => {
+      expectTypeOf(compose.of<User>()).toEqualTypeOf<
+        ICreateOperator<User, User>
+      >();
+    });
+
+    test("as the only operator of a composable kept in a variable", async () => {
       const everyUser = compose(compose.of<User>());
       expectTypeOf(everyUser).toEqualTypeOf<ICreateOperator<User, User>>();
       const result = Laned(users, everyUser);
@@ -625,102 +635,69 @@ describe("compose.of", () => {
       expect(await result.toArray()).toEqual(users);
     });
 
-    test("inside a pipeline, with no type", async () => {
+    test("as the only operator of a composable in a pipeline, with no type", async () => {
       const result = Laned(users, compose(compose.of()));
       expectTypeOf(result).toEqualTypeOf<ILanedPipeline<User>>();
       expect(await result.toArray()).toEqual(users);
     });
 
-    test("between two operators of a pipeline, with no type", async () => {
-      const result = Laned(
-        [1, 22],
-        ops.map((n) => String(n)),
-        compose(compose.of()),
-        ops.map((text) => text.length),
-      );
-      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
-      expect(await result.toArray()).toEqual([1, 2]);
+    test("as the only operator of a pipeline", async () => {
+      const result = Laned(users, compose.of<User>());
+      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<User>>();
+      expect(await result.toArray()).toEqual(users);
     });
 
-    test("inside another composable, with no type", async () => {
+    test("twice in a composable", async () => {
       const names = compose(
         compose.of<User>(),
-        compose(compose.of()),
+        compose.of<User>(),
         ops.map((user) => user.name),
       );
       expectTypeOf(names).toEqualTypeOf<ICreateOperator<User, string>>();
       expect(await Laned(users, names).toArray()).toEqual(["Ada", "Bob"]);
     });
+  });
 
-    test("twice in a pipeline, with a concurrent of 2", async () => {
-      const empty = compose(compose.of<number>());
-      const idle = compose(compose.of<number>());
-      const result = Laned([1, 2], empty, idle, { concurrent: 2 });
-      expectTypeOf(result).toEqualTypeOf<ILanedPipeline<number>>();
-      expect(await result.toArray()).toEqual([1, 2]);
+  describe("it is optional", () => {
+    test("a composable without it takes what its first operator takes", async () => {
+      const doubledText = compose(ops.map(toDouble), ops.map(String));
+      expectTypeOf(doubledText).toEqualTypeOf<
+        ICreateOperator<number, string>
+      >();
+      expect(await Laned([1, 2], doubledText).toArray()).toEqual(["2", "4"]);
     });
 
-    test("kept in a variable with no type, it takes never", () => {
-      const untyped = compose(compose.of());
-      expectTypeOf(untyped).toEqualTypeOf<ICreateOperator<never, never>>();
+    test("in the middle of a composable it takes what the operator before it gives", async () => {
+      const doubledPlusOne = compose(
+        ops.map((n: number) => n * 2),
+        compose.of<number>(),
+        ops.map((n) => n + 1),
+      );
+      expectTypeOf(doubledPlusOne).toEqualTypeOf<
+        ICreateOperator<number, number>
+      >();
+      expect(await Laned([1, 2], doubledPlusOne).toArray()).toEqual([3, 5]);
     });
   });
 
-  describe("with no type and nothing to take it from, the composable takes never", () => {
-    test("with callbacks passed by name", () => {
-      const untyped = compose(compose.of(), ops.map(toDouble), ops.map(String));
-      expectTypeOf(untyped).toEqualTypeOf<ICreateOperator<never, string>>();
-    });
-
-    test("with callbacks written inline", () => {
+  describe("with no type and nothing to take it from, it is unknown", () => {
+    test("inline callbacks after it get unknown", () => {
       const untyped = compose(
         compose.of(),
-        ops.map((n) => n),
-        ops.map((n) => n),
+        ops.map((item) => item),
+        ops.tap((item) => expectTypeOf(item).toEqualTypeOf<unknown>()),
       );
-      expectTypeOf(untyped).toEqualTypeOf<ICreateOperator<never, never>>();
+      expectTypeOf(untyped).toEqualTypeOf<ICreateOperator<unknown, unknown>>();
+    });
+
+    test("alone in a composable", () => {
+      const untyped = compose(compose.of());
+      expectTypeOf(untyped).toEqualTypeOf<ICreateOperator<unknown, unknown>>();
     });
   });
 
   describe("what is refused", () => {
-    test("a compose without it", () => {
-      expect(() =>
-        // @ts-expect-error the first argument is compose.of<T>()
-        compose(ops.map(toDouble), ops.map(String)),
-      ).toThrow(TypeError);
-    });
-
-    test("a compose with nothing at all", () => {
-      // @ts-expect-error the first argument is compose.of<T>()
-      expect(() => compose()).toThrow(TypeError);
-    });
-
-    test("compose.of alone with a type that isn't the pipeline's items'", () => {
-      // @ts-expect-error the pipeline has users
-      Laned(users, compose(compose.of<string>()));
-    });
-
-    test("a compose without it, inside a pipeline", () => {
-      expect(() =>
-        Laned(
-          users,
-          // @ts-expect-error the first argument is compose.of<T>()
-          compose(ops.filter((user: User) => user.active)),
-        ),
-      ).toThrow(TypeError);
-    });
-
-    test("compose.of without its call", () => {
-      expect(() =>
-        compose(
-          // @ts-expect-error compose.of is called: compose.of<User>()
-          compose.of<User>,
-          ops.map((user: User) => user.name),
-        ),
-      ).toThrow(TypeError);
-    });
-
-    test("a type that isn't the pipeline's items'", () => {
+    test("a type that isn't the pipeline's items', first in a composable", () => {
       Laned(
         [1, 2],
         // @ts-expect-error the pipeline has numbers
@@ -731,7 +708,12 @@ describe("compose.of", () => {
       );
     });
 
-    test("a first operator that takes something else, with its callback written inline", () => {
+    test("a type that isn't the pipeline's items', as an operator of the pipeline", () => {
+      // @ts-expect-error the pipeline has users
+      Laned(users, compose.of<string>());
+    });
+
+    test("an operator after it that takes something else, with its callback written inline", () => {
       compose(
         compose.of<string>(),
         // @ts-expect-error the composable takes strings
@@ -739,20 +721,36 @@ describe("compose.of", () => {
       );
     });
 
-    test("a first operator that takes something else, with its callback passed by name", () => {
+    test("an operator after it that takes something else, with its callback passed by name", () => {
       // @ts-expect-error the composable takes strings
       compose(compose.of<string>(), ops.map(toDouble));
     });
 
-    test("compose.of as an operator of a pipeline", () => {
-      // @ts-expect-error it is no operator
-      expect(() => Laned(users, compose.of<User>())).toThrow(TypeError);
+    test("in the middle of a composable, a type the operator before it doesn't give", () => {
+      compose(
+        ops.map((n: number) => n * 2),
+        // @ts-expect-error the operator before it gives numbers
+        compose.of<string>(),
+        ops.map((text) => text),
+      );
     });
 
-    test("compose.of as an operator of a composable", () => {
-      // @ts-expect-error it is no operator
-      const twice = compose(compose.of<User>(), compose.of<User>());
-      expect(() => Laned(users, twice)).toThrow(TypeError);
+    test("with no type in a pipeline of strings, before an operator for numbers", () => {
+      Laned(
+        ["a"],
+        // @ts-expect-error the pipeline has strings
+        compose(compose.of(), ops.map(toDouble)),
+      );
+    });
+
+    test("compose.of without its call", () => {
+      expect(() =>
+        compose(
+          // @ts-expect-error compose.of is called: compose.of<User>()
+          compose.of<User>,
+          ops.map((user: User) => user.name),
+        ),
+      ).not.toThrow(); // it is a function, so compose takes it for an operator: only its type says otherwise
     });
   });
 });
@@ -1021,7 +1019,6 @@ describe("a callback with state: a definition, { init, maxConcurrent? }", () => 
     const result = Laned(
       [1, 2],
       compose(
-        compose.of(),
         ops.map(scan((sum, n) => sum + n, 0)),
         ops.filter({ init: () => (total) => total > 1 }),
       ),
@@ -1126,7 +1123,6 @@ describe("tap with an assertion function", () => {
     const result = Laned(
       [1, "a", null],
       compose(
-        compose.of(),
         ops.tap(assertIsString),
         ops.map((text) => text.length),
       ),
@@ -1362,7 +1358,6 @@ describe("a callback passed by name that takes more than the items", () => {
       const result = Laned(
         ["a"],
         compose(
-          compose.of(),
           ops.tap(log),
           ops.map((text) => text.toUpperCase()),
         ),
@@ -1506,7 +1501,6 @@ describe("a callback passed by name that takes more than the items", () => {
       const result = Laned(
         ["a"],
         compose(
-          compose.of(),
           ops.filter(isLong),
           ops.map((text) => text.toUpperCase()),
         ),
@@ -1619,7 +1613,6 @@ describe("a callback passed by name that takes more than the items", () => {
       const result = Laned(
         ["a"],
         compose(
-          compose.of(),
           ops.takeWhile(isLong),
           ops.map((text) => text.toUpperCase()),
         ),
@@ -1732,7 +1725,6 @@ describe("a callback passed by name that takes more than the items", () => {
       const result = Laned(
         ["a"],
         compose(
-          compose.of(),
           ops.takeUntil(isLong),
           ops.map((text) => text.toUpperCase()),
         ),
@@ -1870,7 +1862,6 @@ describe("a callback passed by name that takes more than the items", () => {
       const result = Laned(
         ["a"],
         compose(
-          compose.of(),
           ops.dropWhile(isLong),
           ops.map((text) => text.toUpperCase()),
         ),
@@ -2008,7 +1999,6 @@ describe("a callback passed by name that takes more than the items", () => {
       const result = Laned(
         ["a"],
         compose(
-          compose.of(),
           ops.dropUntil(isLong),
           ops.map((text) => text.toUpperCase()),
         ),
@@ -2154,7 +2144,6 @@ describe("a callback passed by name that takes more than the items", () => {
       const result = Laned(
         ["a"],
         compose(
-          compose.of(),
           ops.batch(sameLength),
           ops.map((group) => group[0].toUpperCase()),
         ),

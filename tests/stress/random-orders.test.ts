@@ -89,7 +89,7 @@ const optionOf = ({ concurrent, order }: IOptions) =>
 const build = (nodes: INode[]): ICreateOperator<any>[] =>
   nodes.map((node) =>
     isBlock(node)
-      ? untypedCompose(compose.of<unknown>(), ...build(node.compose))
+      ? untypedCompose(...build(node.compose))
       : kinds[node.kind]!(node.n),
   );
 /** The same operators with nothing composed. */
@@ -215,7 +215,7 @@ function countCalls({ nodes, options }: IPipeline) {
   const buildIn = (inside: INode[]): ICreateOperator<any>[] =>
     inside.map((node) =>
       isBlock(node)
-        ? untypedCompose(compose.of<unknown>(), ...buildIn(node.compose))
+        ? untypedCompose(...buildIn(node.compose))
         : (slow[node.kind] ?? kinds[node.kind]!)(node.n),
     );
   return { operators: buildIn(nodes), scopes: [scope] };
@@ -370,7 +370,7 @@ describe("`map`, `flatMap` and `batch` before, in and after a composed operator"
           pipe(
             source,
             ...made(before),
-            untypedCompose(compose.of<unknown>(), ...made(inside)),
+            untypedCompose(...made(inside)),
             ...made(after),
             {
               concurrent: [concurrent, "one-per-step"],

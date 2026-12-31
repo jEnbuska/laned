@@ -291,7 +291,6 @@ export async function runPipeline(
       const { operator } = step;
       if (operator === "compose") {
         return operators.compose!(
-          compose.of<unknown>(),
           ...build(step.steps ?? [], depth + 1, "compose"),
         );
       }

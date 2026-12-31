@@ -79,7 +79,7 @@ async function run({ items, concurrent, isComposed, ties }: IExample) {
   const result = Laned(
     Array.from({ length: items }, (_, index) => index + 1),
     ops.filter(call("check", 20, () => true)),
-    isComposed ? compose(compose.of(), fetch) : fetch,
+    isComposed ? compose(fetch) : fetch,
     ops.map(call("save", 20, (item) => item)),
     { concurrent },
   ).toArray();
@@ -142,7 +142,7 @@ describe("an ordered pipeline", () => {
     const result = Laned(
       [1, 2, 3, 4, 5, 6],
       ops.filter(counted(40, () => true)),
-      compose(compose.of(), ops.map(counted(30, (item) => item))),
+      compose(ops.map(counted(30, (item) => item))),
       ops.map(counted(40, (item) => item)),
       { concurrent: 2 },
     ).toArray();
