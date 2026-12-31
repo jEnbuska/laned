@@ -304,30 +304,30 @@ describe("the exports: Laned, ops and compose", () => {
 
   test("Laned is the function alone, with no operator on it", () => {
     expect(Object.keys(Laned)).toEqual([]);
-    // @ts-expect-error the operators are ops.map and the others
-    expect(Laned.map).toBeUndefined();
-    // @ts-expect-error
-    expect(Laned.filter).toBeUndefined();
-    // @ts-expect-error
-    expect(Laned.tap).toBeUndefined();
-    // @ts-expect-error
-    expect(Laned.take).toBeUndefined();
-    // @ts-expect-error
-    expect(Laned.takeWhile).toBeUndefined();
-    // @ts-expect-error
-    expect(Laned.drop).toBeUndefined();
-    // @ts-expect-error
-    expect(Laned.dropLast).toBeUndefined();
-    // @ts-expect-error
-    expect(Laned.flat).toBeUndefined();
-    // @ts-expect-error
-    expect(Laned.flatMap).toBeUndefined();
-    // @ts-expect-error
-    expect(Laned.mapPairwise).toBeUndefined();
-    // @ts-expect-error
-    expect(Laned.batch).toBeUndefined();
-    // @ts-expect-error compose is an export of its own
-    expect(Laned.compose).toBeUndefined();
+    expectTypeOf(Laned).not.toHaveProperty("map");
+    expect("map" in Laned).toBe(false);
+    expectTypeOf(Laned).not.toHaveProperty("filter");
+    expect("filter" in Laned).toBe(false);
+    expectTypeOf(Laned).not.toHaveProperty("tap");
+    expect("tap" in Laned).toBe(false);
+    expectTypeOf(Laned).not.toHaveProperty("take");
+    expect("take" in Laned).toBe(false);
+    expectTypeOf(Laned).not.toHaveProperty("takeWhile");
+    expect("takeWhile" in Laned).toBe(false);
+    expectTypeOf(Laned).not.toHaveProperty("drop");
+    expect("drop" in Laned).toBe(false);
+    expectTypeOf(Laned).not.toHaveProperty("dropLast");
+    expect("dropLast" in Laned).toBe(false);
+    expectTypeOf(Laned).not.toHaveProperty("flat");
+    expect("flat" in Laned).toBe(false);
+    expectTypeOf(Laned).not.toHaveProperty("flatMap");
+    expect("flatMap" in Laned).toBe(false);
+    expectTypeOf(Laned).not.toHaveProperty("mapPairwise");
+    expect("mapPairwise" in Laned).toBe(false);
+    expectTypeOf(Laned).not.toHaveProperty("batch");
+    expect("batch" in Laned).toBe(false);
+    expectTypeOf(Laned).not.toHaveProperty("compose");
+    expect("compose" in Laned).toBe(false);
   });
 });
 
