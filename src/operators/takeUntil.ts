@@ -7,8 +7,8 @@ import type { ICreateOperator } from "../protocol.ts";
 
 /**
  * Gives items up to and including the first one `predicate` returns a truthy
- * value for, then finishes: that item is the last one given, and the source
- * is closed without another item being read.
+ * value for, then finishes without reading another: that item is the last
+ * one given, and the source is closed.
  *
  * To stop before that item, without giving it, use `takeWhile`, whose
  * predicate says which items to keep: `takeUntil(predicate)` is not
