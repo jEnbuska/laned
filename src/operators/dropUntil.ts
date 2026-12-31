@@ -29,7 +29,7 @@ import type { ICreateOperator } from "../protocol.ts";
  *   definition.
  * @example
  * ```ts
- * await Laned([1, 1, 1, 2, 3], Laned.dropUntil((n) => n === 2)).toArray();
+ * await Laned([1, 1, 2, 3], Laned.dropUntil((n) => n === 2)).toArray();
  * // => [3]
  * ```
  */

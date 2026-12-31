@@ -30,7 +30,7 @@ Rules for `src/operators/`, on top of [`src/CLAUDE.md`](../CLAUDE.md), which say
 
 ## Which item ends or starts it
 
-- **`…While(predicate)` looks for the first item its predicate is falsy for, and `…Until(predicate)` for the first it is truthy for** (the maintainer, 2026-12-31; decision 50). The `While` item goes to the rest, so `takeWhile` stops before it and `dropWhile` starts with it. The `Until` item goes to the first part, so `takeUntil` ends with it and `dropUntil` drops it too. Each of the four has JSDoc that names the operator a reader may have wanted instead, with one `@example` over the same source, `[1, 1, 1, 2, 3]`, and the README has the four side by side: keep them in step.
+- **`…While(predicate)` looks for the first item its predicate is falsy for, and `…Until(predicate)` for the first it is truthy for** (the maintainer, 2026-12-31; decision 50). The `While` item goes to the rest, so `takeWhile` stops before it and `dropWhile` starts with it. The `Until` item goes to the first part, so `takeUntil` ends with it and `dropUntil` drops it too. Each of the four has JSDoc that names the operator a reader may have wanted instead, with one `@example` over the same source, `[1, 1, 2, 3]`, and the README has the four side by side: keep them in step.
 
 ## `compose`
 
