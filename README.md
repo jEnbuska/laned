@@ -453,18 +453,17 @@ Each of the four cuts the pipeline in two at one item, which its predicate picks
 - **`…While(predicate)` looks for the first item the predicate is falsy for.** That item belongs to the rest: `takeWhile` stops before it, and `dropWhile` starts with it.
 - **`…Until(predicate)` looks for the first item the predicate is truthy for.** That item belongs to the first part: `takeUntil` ends with it, and `dropUntil` drops it too.
 
-All four with one predicate, `(n) => n >= 5`:
+All four over `[1, 2, 5, 1, 3]`, cut at the `5`:
 
-| Source                  | `takeWhile` | `takeUntil` | `dropWhile`       | `dropUntil` |
-| ----------------------- | ----------- | ----------- | ----------------- | ----------- |
-| `[1, 2, 5, 1, 3]`       | `[]`        | `[1, 2, 5]` | `[1, 2, 5, 1, 3]` | `[1, 3]`    |
-| `[5, 6, 1, 7]`          | `[5, 6]`    | `[5]`       | `[1, 7]`          | `[6, 1, 7]` |
-| `[1, 2, 3]`, none match | `[]`        | `[1, 2, 3]` | `[1, 2, 3]`       | `[]`        |
-| `[5, 6, 7]`, all match  | `[5, 6, 7]` | `[5]`       | `[]`              | `[6, 7]`    |
-| `[]`                    | `[]`        | `[]`        | `[]`              | `[]`        |
+| Operator                   | Gives       | The `5`                        |
+| -------------------------- | ----------- | ------------------------------ |
+| `takeWhile((n) => n < 5)`  | `[1, 2]`    | not given: it stops before it  |
+| `takeUntil((n) => n >= 5)` | `[1, 2, 5]` | the last item given            |
+| `dropWhile((n) => n < 5)`  | `[5, 1, 3]` | the first item given           |
+| `dropUntil((n) => n >= 5)` | `[1, 3]`    | dropped, with the items before |
 
-- **A pair with the same ending splits the source with nothing lost**: what `takeWhile(predicate)` gives and what `dropWhile(predicate)` gives are the whole source, and so are `takeUntil(predicate)`'s and `dropUntil(predicate)`'s.
-- **`takeUntil(predicate)` is not `takeWhile(predicate)` plus one item**: the two predicates say opposite things, as the first row shows. For `takeWhile`'s items and the one that ended it, turn the predicate around:
+- **A pair with the same ending splits the source with nothing lost**: what `takeWhile(predicate)` gives and what `dropWhile(predicate)` gives are the whole source, as `[1, 2]` and `[5, 1, 3]` are above, and so are `takeUntil(predicate)`'s and `dropUntil(predicate)`'s.
+- **`takeUntil(predicate)` is not `takeWhile(predicate)` plus one item**: the two predicates say opposite things. `takeWhile`'s says which items to keep, and `takeUntil`'s which item is the last. For `takeWhile`'s items and the one that ended it, turn the predicate around:
 
   ```ts
   await Laned(
@@ -479,6 +478,9 @@ All four with one predicate, `(n) => n >= 5`:
   // => [1, 2, 5]
   ```
 
+  With `takeWhile`'s own predicate, `takeUntil((n) => n < 5)` ends at the very first item, and gives `[1]`.
+
+- **When no item ends or starts it**, the predicate is asked about every item: `takeWhile` and `takeUntil` give them all, and `dropWhile` and `dropUntil` give none.
 - **`takeUntil` finishes at the item that ends it, without reading another**, as `take` does, so a source that waits for its next item, such as lines read up to an `END` line, doesn't hold it up. `takeWhile` has to read the item that ends it.
 - **`dropWhile` and `dropUntil` stop asking their predicate at that item**: every item after it is given, also one the predicate would have picked. To drop such items wherever they are, use `filter`.
 
