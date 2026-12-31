@@ -19,8 +19,15 @@
 // for it), so the one after it reads the type from the callback, as before.
 // Without that, `filter(isTruthy)` kept in a variable, with a generic
 // `isTruthy`, is an operator for `unknown` and no longer one for any items.
-// A type guard's signature needs no such twin. An assertion's in `tap`
-// does: any function fits `asserts next is R`, so no function gets past it.
+// A type guard's signature has such a twin too (`filter`, `takeWhile`), and
+// it is the first of the four: the guard's with `NoInfer`, the plain one
+// with `NoInfer`, the guard's, the plain one. A guard of more than the items,
+// as `isStringOrNumber` over strings, fits no `TOut extends T` in the first
+// and goes on to the second, which keeps the items' type, as the native
+// `filter` does. Without the twin the guard's own signature read both types
+// from the guard, and the items became `string | number`. An assertion's in
+// `tap` has its twin before it too: any function fits `asserts next is R`,
+// so no function gets past it.
 import { assertIsCallback } from "./utils.ts";
 import { assertIsConcurrentCount } from "../protocol.ts";
 
