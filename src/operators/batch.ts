@@ -26,13 +26,13 @@ import { isNonEmptyArray } from "../utils/array.ts";
  *   definition.
  * @example
  * ```ts
- * await Laned([1, 2, 3], Laned.batch((group) => group.length < 2)).toArray();
+ * await Laned([1, 2, 3], ops.batch((group) => group.length < 2)).toArray();
  * // => [[1, 2], [3]]
  *
  * // A new group when the day changes:
  * await Laned(
  *   [{ day: 1 }, { day: 1 }, { day: 2 }],
- *   Laned.batch((group, next) => group[0].day === next.day),
+ *   ops.batch((group, next) => group[0].day === next.day),
  * ).toArray();
  * // => [[{ day: 1 }, { day: 1 }], [{ day: 2 }]]
  * ```

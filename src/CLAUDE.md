@@ -4,12 +4,12 @@ Rules for `src/`, on top of the root [CLAUDE.md](../CLAUDE.md).
 
 ## Public API
 
-- The public API is exactly what [`index.ts`](index.ts) exports: the `Laned` function, with the operators as its properties, and the `ILaned` (the function's own type), `ILanedPipeline` (what it returns), `ICreateOperator`, `ILanedOperator`, `ILanedResult`, `ILanedSource`, `ILanedOptions`, `ILanedConcurrent`, `ILanedOrder` and `IStatefulCallback` types. Anything else in `src/` is internal and may change freely.
+- The public API is exactly what [`index.ts`](index.ts) exports: the `Laned` function, the `ops` namespace, which has the operators, the `compose` function, and the `ILaned` (the function's own type), `ILanedPipeline` (what it returns), `ICreateOperator`, `ILanedOperator`, `ILanedResult`, `ILanedSource`, `ILanedOptions`, `ILanedConcurrent`, `ILanedOrder` and `IStatefulCallback` types. Anything else in `src/` is internal and may change freely.
 - A change to the public API's behaviour or types is a breaking change unless it only adds something or fixes a behaviour that contradicts the docs. Breaking changes need the user's OK. The version number is the user's, in the release PR.
 
 ## How a pipeline runs
 
-Take `Laned([1, 2, 3], Laned.map(double), Laned.take(2), { concurrent: 2 }).toArray()`:
+Take `Laned([1, 2, 3], ops.map(double), ops.take(2), { concurrent: 2 }).toArray()`:
 
 1. **At the call** (`pipeline/createPipeline.ts`): the source is checked, the arguments are split into operators and options (`splitLanedArgs`, which also writes out every `compose`), each operator's function is called and its generators are made, none of them started (`createGeneratorLanes`: `map` gets 2 copies, and `take` says `maxConcurrent: 1` and gets 1), and the source is opened. What is wrong with an argument throws here. Nothing is read.
 2. **At the first read** (`pipeline/createPipelineGenerator.ts`, an async generator): every generator gets a `PipelineJob` in the matrix `jobs[step][copy]`, the last operator first and the source last: `[[take], [map, map], [source]]`. Each is started up to its first `yield`, and the source's first item is read.
@@ -21,8 +21,9 @@ Take `Laned([1, 2, 3], Laned.map(double), Laned.take(2), { concurrent: 2 }).toAr
 
 ## Where things are
 
-- `Laned.ts`: the `Laned` function, with the list of operators.
-- `overloads.ts`: the typed signatures, for up to 30 operators. Its header says why they are overloads and why the longest comes first. Its lines are very long: search it, don't read it whole.
+- `Laned.ts`: the `Laned` function, and nothing on it.
+- `ops.ts`: the list of operators. `index.ts` exports it as the namespace `ops` (`export * as ops`), so what it exports is what an editor lists after `ops.`. `compose` is not in it: `index.ts` exports it by its own name (decision 50 in `docs/concurrency-decisions.md`).
+- `overloads.ts`: the typed signatures, for up to 30 operators: `ILaned`, the `Laned` function's own type, and `ILanedCompose`, the type of `compose`. Its header says why they are overloads and why the longest comes first. Its lines are very long: search it, don't read it whole.
 - `types.ts`: the public types of the source, the options and the pipeline with its resolvers.
 - `protocol.ts`: what an operator is, the two messages its generator yields, and the range of a count of things that run at once (`assertIsConcurrentCount`), which an operator's `maxConcurrent`, a callback's and the `concurrent` option share.
 - `pipeline/`: starting a pipeline, the loop, the jobs, closing, errors and aborts. Its rules are in [`pipeline/CLAUDE.md`](pipeline/CLAUDE.md).
@@ -74,10 +75,10 @@ Code must run on the oldest runtimes the library supports: Node.js 22.12 (`engin
 
 ## Docs
 
-The [README](../README.md) is the reference: every operator and resolver has a line in its tables, and the sections before them explain what many share (laziness, awaiting, `Laned.compose`, the `signal` option, errors). The JSDoc on a function summarises it.
+The [README](../README.md) is the reference: every operator and resolver has a line in its tables, and the sections before them explain what many share (laziness, awaiting, `compose`, the `signal` option, errors). The JSDoc on a function summarises it.
 
 - A behaviour change updates the README in the same PR, and the JSDoc too if what it says changes.
-- The JSDoc a user sees in an editor is in four places, and each has an `@example` with its real output: on the operator's own function (`operators/<name>.ts`), on each resolver in `ILanedPipeline` (`types.ts`, not on the function in `resolvers/`), on the first signature of `ILanedCompose` (`overloads.ts`, which an editor shows for every one of them) and on the `Laned` constant (`Laned.ts`). The one-liners in `lanedOperators` are what completion shows after `Laned.`.
+- The JSDoc a user sees in an editor is in four places, and each has an `@example` with its real output: on the operator's own function (`operators/<name>.ts`), on each resolver in `ILanedPipeline` (`types.ts`, not on the function in `resolvers/`), on the first signature of `ILanedCompose` (`overloads.ts`, which an editor shows for every call of `compose`) and on the `Laned` constant (`Laned.ts`). The `compose` constant (`operators/compose.ts`) has a short one, which completion shows. Completion after `ops.` shows the operator's own JSDoc.
 - To see what a user gets, run `pnpm build` and read `dist/index.d.ts`: the JSDoc is published in it, and it is what an editor and a user's AI assistant read.
 - Every example shows the real output, as `// => <value>` on the line after it. Run each example before committing it.
 - When code and docs disagree, find out which one is intended before changing either. If the code is wrong, that's a bug ticket.

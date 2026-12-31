@@ -68,14 +68,14 @@ function toAsyncIterable<T>(value: IFlatMapResult<T>): AsyncIterable<T> {
  *   definition.
  * @example
  * ```ts
- * await Laned([1, 2], Laned.flatMap((n) => [n, n * 10])).toArray();
+ * await Laned([1, 2], ops.flatMap((n) => [n, n * 10])).toArray();
  * // => [1, 10, 2, 20]
  *
  * // An async generator for each item:
  * async function* pagesOf(user) {
  *   for (let page = 1; page <= user.pages; page++) yield loadPage(user, page);
  * }
- * await Laned(users, Laned.flatMap(pagesOf)).toArray();
+ * await Laned(users, ops.flatMap(pagesOf)).toArray();
  * ```
  */
 export function flatMap<TIn, TOut>(

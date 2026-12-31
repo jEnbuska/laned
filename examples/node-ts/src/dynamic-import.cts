@@ -2,11 +2,11 @@
 // TypeScript compiles it to dist/dynamic-import.cjs and leaves the import()
 // call as it is
 async function main() {
-  const { Laned } = await import("@jenbuska/laned");
+  const { Laned, ops } = await import("@jenbuska/laned");
 
   const doubled = await Laned(
     [1, 2, 3],
-    Laned.map((n) => n * 2),
+    ops.map((n) => n * 2),
   ).toArray();
 
   console.log("Doubled, from import():", doubled); // [2, 4, 6]

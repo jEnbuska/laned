@@ -502,7 +502,7 @@ function StepLine(props: IStepsProps & { step: Step }) {
       <div className="block" {...drag}>
         <div className="line">
           <span className="grip">⠿</span>
-          <span className="fn-name">Laned.compose</span>({removeButton}
+          <span className="fn-name">compose</span>({removeButton}
         </div>
         <Steps {...props} steps={step.steps ?? []} parent={step.id} />
         <div className="line">),</div>
@@ -519,7 +519,7 @@ function StepLine(props: IStepsProps & { step: Step }) {
   return (
     <div className="line step" {...drag}>
       <span className="grip">⠿</span>
-      <span className="fn-name">Laned.</span>
+      <span className="fn-name">ops.</span>
       <select
         className="inline fn-name"
         value={operator}

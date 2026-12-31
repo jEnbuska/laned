@@ -1704,6 +1704,37 @@ asConcurrentCount(3, "{ concurrent }: the count"); // 3, or a RangeError: never 
 - **A rename only**: what the two functions do, what they throw and their messages are as before, and no test changed. Nothing runs differently, so there is no timeline.
 - **What it contradicts:** decision 27, where the maintainer renamed the same function the other way ("toCount is badly named asCount would be better"), which the words above take back, and where `asCount` "checks a number and gives it back": for `"2"`, `1.5` and `-0.5` it gives back another number. And decision 46's "`asCount(method, count)` of `operators/utils.ts` keeps its name".
 
+### 50. The operators are the export `ops`, `compose` is an export of its own, and `Laned` is the function alone
+
+Decided 2026-12-31, in this repository ([#32](https://github.com/jEnbuska/laned/issues/32)). Every operator was a property of the `Laned` function, so `Laned` was both what runs a pipeline and the prefix of every step in it. The maintainer: "I would like to explore would it make positive sense to export the operators and Laned function separatelly", and on what counts: "I dont care so much about the bundle size. I'm more insterested in the developer experience". Asked what the export is called, `ops` or `operators`: "ops". Asked whether the operators stay on `Laned` for a while, marked `@deprecated`: "no @deprecated needed just remove the old". Asked whether `compose` becomes `ops.compose(…)` or stays `Laned.compose(…)`: "maybe move compose to it's own exported member".
+
+```ts
+import { Laned, ops, compose } from "@jenbuska/laned";
+
+const shortWords = compose(
+  ops.map((word: string) => word.trim()),
+  ops.filter((word) => word.length < 5),
+);
+
+await Laned([" tea ", " coffee "], shortWords, ops.take(1)).toArray();
+// => ["tea"]
+```
+
+| Before                                         | Now                                 |
+| ---------------------------------------------- | ----------------------------------- |
+| `Laned.map(mapper)`                            | `ops.map(mapper)`                   |
+| `Laned.take(2)`                                | `ops.take(2)`                       |
+| `Laned.compose(a, b)`                          | `compose(a, b)`                     |
+| `ILaned`, with the operators as its properties | `ILaned`, the function's signatures |
+
+- **`ops` is a module namespace**: `src/ops.ts` exports the eleven operators that take a pipeline's items (`map`, `filter`, `tap`, `take`, `takeWhile`, `drop`, `dropLast`, `flat`, `flatMap`, `mapPairwise` and `batch`), and `src/index.ts` exports it with `export * as ops`. So an editor lists those eleven after `ops.`, each with its own JSDoc. After `Laned.` it listed 21 entries before: the twelve mixed with `apply`, `bind`, `call` and the other properties of a function (measured for the ticket with TypeScript's language service over `dist/index.d.ts`).
+- **`compose` is not in `ops`**: it takes operators and makes one of them, where the others take a pipeline's items. It is imported by its own name.
+- **`Laned` has nothing on it**, at run time and in its type: `Object.keys(Laned)` is `[]`, and `Laned.map` is a type error. Nothing is kept as `@deprecated`.
+- **A rename only**: no operator's signature, behaviour or message changes, except the message that named `Laned.map(…)` as what an operator is (`assertIsOperator` in `src/protocol.ts`), which says `ops.map(…)`. Every case that was in `tests/types.test.ts` passes with only the prefix changed, so nothing that inferred its types needs a type argument or an annotation now. Nothing runs differently, so there is no timeline.
+- **It is not for size.** Measured on 2026-12-31 with rolldown 1.6.0, minified: an app that uses `ops.map` alone, bundled against the built `dist/index.js` (17.9 kB), is 14.8 kB and still holds every operator, since the build turns the namespace into one object, which a bundler keeps whole.
+- **The decisions above keep the code they were written with**: where decisions 1 to 49, the traces and the examples below say `Laned.map(…)` or `Laned.compose(…)`, read `ops.map(…)` and `compose(…)`.
+- **What it contradicts:** nothing about how a pipeline runs. It replaces where the operators are reached from in every decision before it, and the `Laned.utils` that the helpers of a callback were to go under (`src/operators/CLAUDE.md`, "Adding an operator") has no `Laned` to hang from as the operators did: where the helpers live is [#26](https://github.com/jEnbuska/laned/issues/26)'s question.
+
 ## Open
 
 - **Done by decisions 34, 36 and 39.** From decision 21: `createOnePerStepRunner` and `createUnorderedRunner` (`startOnePerStep` and `startUnordered` then) haven't got `give()` or the rule that a copy that is done ends its step, so in "one-per-step" and "unordered" the runners still end while the reader holds an item. An `init` that throws now does so at the first read, and the source stays open then: no operator of the library throws there any more.

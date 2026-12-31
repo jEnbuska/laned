@@ -21,13 +21,13 @@ import type { ICreateOperator } from "../protocol.ts";
  *   definition.
  * @example
  * ```ts
- * await Laned([1, 2, 3, 4], Laned.filter((n) => n % 2 === 0)).toArray();
+ * await Laned([1, 2, 3, 4], ops.filter((n) => n % 2 === 0)).toArray();
  * // => [2, 4]
  *
  * // A type guard: the result is a `string[]`.
  * await Laned(
  *   [1, "a", 2, "b"],
- *   Laned.filter((item): item is string => typeof item === "string"),
+ *   ops.filter((item): item is string => typeof item === "string"),
  * ).toArray();
  * // => ["a", "b"]
  * ```

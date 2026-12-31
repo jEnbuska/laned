@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 import {
   Laned,
+  ops,
+  compose,
   type ICreateOperator,
   type ILanedOrder,
 } from "../../src/index.ts";
@@ -13,7 +15,7 @@ import { later } from "../utils.ts";
 
 type IPipe = (source: unknown, ...rest: unknown[]) => AsyncIterable<unknown>;
 const pipe = Laned as unknown as IPipe;
-const compose = Laned.compose as (...rest: unknown[]) => ICreateOperator<any>;
+const untypedCompose = compose as (...rest: unknown[]) => ICreateOperator<any>;
 type IKinds = Record<string, (n: number) => ICreateOperator<any>>;
 
 const sum = (item: unknown): number =>
@@ -30,35 +32,35 @@ const failAt = (item: unknown) => {
 
 /** Those that give the same for an item, whatever came before it. */
 const independent: IKinds = {
-  map: () => Laned.map((item) => [item]),
-  flat: () => Laned.flat(),
-  filter: (n) => Laned.filter((item) => sum(item) % 4 !== n),
-  flatMap: (n) => Laned.flatMap((item) => Array(n).fill(item)),
-  tap: () => Laned.tap(() => undefined),
-  slowMap: () => Laned.map((item) => slowly(item, item)),
-  slowFilter: (n) => Laned.filter((item) => slowly(item, sum(item) % 5 !== n)),
-  slowTap: () => Laned.tap((item) => slowly(item, item)),
+  map: () => ops.map((item) => [item]),
+  flat: () => ops.flat(),
+  filter: (n) => ops.filter((item) => sum(item) % 4 !== n),
+  flatMap: (n) => ops.flatMap((item) => Array(n).fill(item)),
+  tap: () => ops.tap(() => undefined),
+  slowMap: () => ops.map((item) => slowly(item, item)),
+  slowFilter: (n) => ops.filter((item) => slowly(item, sum(item) % 5 !== n)),
+  slowTap: () => ops.tap((item) => slowly(item, item)),
 };
 /** Those that fail for some items. */
 const failing: IKinds = {
-  failingMap: () => Laned.map(failAt),
+  failingMap: () => ops.map(failAt),
   slowFailingMap: () =>
-    Laned.map(async (item) => failAt(await slowly(item, item))),
+    ops.map(async (item) => failAt(await slowly(item, item))),
 };
 /** Those that remember something, so they need the items in order. */
 const remembering: IKinds = {
-  index: () => Laned.map((item, index) => [item, index]),
-  take: (n) => Laned.take(n + 1),
-  drop: (n) => Laned.drop(n),
-  dropLast: (n) => Laned.dropLast(n),
-  mapPairwise: () => Laned.mapPairwise((before, next) => [before, next]),
+  index: () => ops.map((item, index) => [item, index]),
+  take: (n) => ops.take(n + 1),
+  drop: (n) => ops.drop(n),
+  dropLast: (n) => ops.dropLast(n),
+  mapPairwise: () => ops.mapPairwise((before, next) => [before, next]),
   slowPairwise: () =>
-    Laned.mapPairwise((before, next) => slowly(next, [before, next])),
+    ops.mapPairwise((before, next) => slowly(next, [before, next])),
 };
 /** Those that run only with one item per step. */
 const onePerStep: IKinds = {
-  takeWhile: (n) => Laned.takeWhile((item) => sum(item) < 12 + n),
-  batch: (n) => Laned.batch((group) => group.length < n + 1),
+  takeWhile: (n) => ops.takeWhile((item) => sum(item) < 12 + n),
+  batch: (n) => ops.batch((group) => group.length < n + 1),
 };
 const kinds = { ...independent, ...failing, ...remembering, ...onePerStep };
 
@@ -86,7 +88,9 @@ const optionOf = ({ concurrent, order }: IOptions) =>
 /** The operators of a pipeline, new ones each time. */
 const build = (nodes: INode[]): ICreateOperator<any>[] =>
   nodes.map((node) =>
-    isBlock(node) ? compose(...build(node.compose)) : kinds[node.kind]!(node.n),
+    isBlock(node)
+      ? untypedCompose(...build(node.compose))
+      : kinds[node.kind]!(node.n),
   );
 /** The same operators with nothing composed. */
 const flatten = (nodes: INode[]): ILeaf[] =>
@@ -201,19 +205,17 @@ function countCalls({ nodes, options }: IPipeline) {
       }
     };
   const slow: IKinds = {
-    slowMap: () => Laned.map(counted((item) => slowly(item, item))),
+    slowMap: () => ops.map(counted((item) => slowly(item, item))),
     slowFilter: (n) =>
-      Laned.filter(counted((item) => slowly(item, sum(item) % 5 !== n))),
-    slowTap: () => Laned.tap(counted((item) => slowly(item, item))),
+      ops.filter(counted((item) => slowly(item, sum(item) % 5 !== n))),
+    slowTap: () => ops.tap(counted((item) => slowly(item, item))),
     slowPairwise: () =>
-      Laned.mapPairwise(
-        counted((before, next) => slowly(next, [before, next])),
-      ),
+      ops.mapPairwise(counted((before, next) => slowly(next, [before, next]))),
   };
   const buildIn = (inside: INode[]): ICreateOperator<any>[] =>
     inside.map((node) =>
       isBlock(node)
-        ? compose(...buildIn(node.compose))
+        ? untypedCompose(...buildIn(node.compose))
         : (slow[node.kind] ?? kinds[node.kind]!)(node.n),
     );
   return { operators: buildIn(nodes), scopes: [scope] };
@@ -323,11 +325,11 @@ describe("`map`, `flatMap` and `batch` before, in and after a composed operator"
   // brought, and so is each item `flatMap` gives after the first. With one runner it once stopped 1510 of these pipelines, each
   // with a `batch` in the composed operator and two operators after it.
   const around: IKinds = {
-    map: () => Laned.map((item) => later(item)),
-    "batch of 1": () => Laned.batch(() => false),
-    "batch of 2": () => Laned.batch((group) => group.length < 2),
-    "flatMap to 2": () => Laned.flatMap((item) => [item, item]),
-    "batch of all": () => Laned.batch(() => true),
+    map: () => ops.map((item) => later(item)),
+    "batch of 1": () => ops.batch(() => false),
+    "batch of 2": () => ops.batch((group) => group.length < 2),
+    "flatMap to 2": () => ops.flatMap((item) => [item, item]),
+    "batch of all": () => ops.batch(() => true),
   };
   /** Every list of `min` to `max` of them. */
   const lists = (min: number, max: number) => {
@@ -368,7 +370,7 @@ describe("`map`, `flatMap` and `batch` before, in and after a composed operator"
           pipe(
             source,
             ...made(before),
-            compose(...made(inside)),
+            untypedCompose(...made(inside)),
             ...made(after),
             {
               concurrent: [concurrent, "one-per-step"],
